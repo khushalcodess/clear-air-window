@@ -4,39 +4,39 @@ import math
 
 
 TIMEZONE = ZoneInfo("Asia/Kolkata")
+
 PRACTICE_START_HOUR = 6
 PRACTICE_END_HOUR = 19
 WINDOW_HOURS = 2
 
 
-def find_best_window(forecast, now=None):
+def visibility_penalty(visibility_m):
+    if visibility_m >= 5000:
+        return 0
+    if visibility_m >= 2000:
+        return 5
+    if visibility_m >= 1000:
+        return 15
+    return None
+
+
+def find_best_window(forecast, weather, now=None):
     now = now or datetime.now(TIMEZONE)
+
+    pollution_map = {
+        item["timestamp"]: item
+        for item in forecast
+    }
+
+    weather_map = {
+        item["timestamp"]: item
+        for item in weather
+    }
+
     candidates = []
-    readings = {}
 
-    for item in forecast:
-        try:
-            timestamp = datetime.fromisoformat(
-                item["timestamp"]
-            )
-
-            if timestamp.tzinfo is None:
-                timestamp = timestamp.replace(
-                    tzinfo=TIMEZONE
-                )
-
-            timestamp = timestamp.astimezone(TIMEZONE)
-            pm25 = float(item["pm25"])
-
-            if not math.isfinite(pm25) or pm25 < 0:
-                continue
-
-            readings[timestamp] = pm25
-
-        except (KeyError, ValueError, TypeError):
-            continue
-
-    for start in sorted(readings):
+    for timestamp in sorted(pollution_map):
+        start = datetime.fromisoformat(timestamp)
         end = start + timedelta(hours=WINDOW_HOURS)
 
         if start < now:
@@ -52,23 +52,104 @@ def find_best_window(forecast, now=None):
             continue
 
         hours = [
-            start + timedelta(hours=i)
+            (start + timedelta(hours=i)).isoformat()
             for i in range(WINDOW_HOURS)
         ]
 
-        if not all(hour in readings for hour in hours):
+        if not all(
+            hour in pollution_map and hour in weather_map
+            for hour in hours
+        ):
             continue
 
-        values = [readings[hour] for hour in hours]
+        pollution = [
+            pollution_map[hour]["pm25"]
+            for hour in hours
+        ]
 
-        average_pm25 = sum(values) / WINDOW_HOURS
+        conditions = [
+            weather_map[hour]
+            for hour in hours
+        ]
+
+        if not all(
+            math.isfinite(value) and value >= 0
+            for value in pollution
+        ):
+            continue
+
+        average_pm25 = sum(pollution) / WINDOW_HOURS
+        peak_pm25 = max(pollution)
+
+        min_visibility = min(
+            item["visibility_m"]
+            for item in conditions
+        )
+
+        penalty = visibility_penalty(min_visibility)
+
+        if penalty is None:
+            continue
+
+        if any(
+            item["weather_code"] in {95, 96, 99}
+            for item in conditions
+        ):
+            continue
+
+        fog_detected = any(
+            item["fog"]
+            for item in conditions
+        )
+
+        rain = sum(
+            item["precipitation_mm"]
+            for item in conditions
+        )
+
+        average_temperature = sum(
+            item["temperature"]
+            for item in conditions
+        ) / WINDOW_HOURS
+
+        average_wind = sum(
+            item["wind_kmh"]
+            for item in conditions
+        ) / WINDOW_HOURS
+
+        fog_penalty = 20 if fog_detected else 0
+        rain_penalty = rain * 10
+
+        score = (
+            average_pm25
+            + penalty
+            + fog_penalty
+            + rain_penalty
+        )
 
         candidates.append({
             "start": start.isoformat(),
             "end": end.isoformat(),
             "average_pm25": round(average_pm25, 1),
-            "peak_pm25": round(max(values), 1),
-            "score": round(average_pm25, 1)
+            "peak_pm25": round(peak_pm25, 1),
+            "minimum_visibility_km": round(
+                min_visibility / 1000, 2
+            ),
+            "fog_detected": fog_detected,
+            "precipitation_mm": round(rain, 2),
+            "average_temperature": round(
+                average_temperature, 1
+            ),
+            "average_wind_kmh": round(
+                average_wind, 1
+            ),
+            "score": round(score, 2),
+            "score_breakdown": {
+                "pollution": round(average_pm25, 2),
+                "visibility_penalty": penalty,
+                "fog_penalty": fog_penalty,
+                "rain_penalty": round(rain_penalty, 2)
+            }
         })
 
     if not candidates:
@@ -77,7 +158,7 @@ def find_best_window(forecast, now=None):
     return min(
         candidates,
         key=lambda item: (
-            item["average_pm25"],
+            item["score"],
             item["peak_pm25"],
             item["start"]
         )
