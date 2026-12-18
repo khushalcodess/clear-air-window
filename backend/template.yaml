@@ -90,6 +90,22 @@ Resources:
             Path: /recommend
             Method: get
 
+  SearchFn:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: clear-air-window-search
+      CodeUri: src/
+      Handler: search.handler
+      Timeout: 20
+      ReservedConcurrentExecutions: 1
+      Events:
+        Search:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref Api
+            Path: /search
+            Method: get
+
 Outputs:
   ApiUrl:
     Value: !Sub "https://${Api}.execute-api.${AWS::Region}.amazonaws.com"
@@ -105,3 +121,6 @@ Outputs:
 
   RecommendApiUrl:
     Value: !Sub "https://${Api}.execute-api.${AWS::Region}.amazonaws.com/recommend"
+
+  SearchApiUrl:
+    Value: !Sub "https://${Api}.execute-api.${AWS::Region}.amazonaws.com/search"
