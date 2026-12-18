@@ -130,7 +130,22 @@ Resources:
             ApiId: !Ref Api
             Path: /search
             Method: get
-            
+
+  RecommendLocationFn:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: clear-air-window-recommend-location
+      CodeUri: src/
+      Handler: recommend_location.handler
+      Timeout: 25
+      Events:
+        RecommendLocation:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref Api
+            Path: /recommend-location
+            Method: get
+
 Outputs:
   ApiUrl:
     Value: !Sub "https://${Api}.execute-api.${AWS::Region}.amazonaws.com"
@@ -150,8 +165,14 @@ Outputs:
   SearchFunctionName:
     Value: !Ref SearchFn
 
+  RecommendLocationFunctionName:
+    Value: !Ref RecommendLocationFn
+
   RecommendApiUrl:
     Value: !Sub "https://${Api}.execute-api.${AWS::Region}.amazonaws.com/recommend"
 
   SearchApiUrl:
     Value: !Sub "https://${Api}.execute-api.${AWS::Region}.amazonaws.com/search"
+
+  RecommendLocationApiUrl:
+    Value: !Sub "https://${Api}.execute-api.${AWS::Region}.amazonaws.com/recommend-location"
