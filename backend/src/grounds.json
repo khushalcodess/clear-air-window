@@ -1,0 +1,50 @@
+[
+  {
+    "ground_id": "surat_01",
+    "name": "VNSGU Cricket Ground",
+    "city": "Surat",
+    "latitude": 21.1563012,
+    "longitude": 72.78647395,
+    "timezone": "Asia/Kolkata",
+    "station": {
+      "name": "Science Center, Surat - SMC",
+      "location_id": 3409371,
+      "sensor_id": 12237455,
+      "latitude": 21.170046,
+      "longitude": 72.795405,
+      "distance_km": 1.79
+    }
+  },
+  {
+    "ground_id": "surat_02",
+    "name": "Lalbhai Contractor Stadium",
+    "city": "Surat",
+    "latitude": 21.15560638,
+    "longitude": 72.76922005,
+    "timezone": "Asia/Kolkata",
+    "station": {
+      "name": "Science Center, Surat - SMC",
+      "location_id": 3409371,
+      "sensor_id": 12237455,
+      "latitude": 21.170046,
+      "longitude": 72.795405,
+      "distance_km": 3.15
+    }
+  },
+  {
+    "ground_id": "surat_03",
+    "name": "Katargam Cricket Ground",
+    "city": "Surat",
+    "latitude": 21.22670710,
+    "longitude": 72.83690861,
+    "timezone": "Asia/Kolkata",
+    "station": {
+      "name": "Katargam, Surat - Nexteng Enviro",
+      "location_id": 6221295,
+      "sensor_id": 15308630,
+      "latitude": 21.217779,
+      "longitude": 72.834787,
+      "distance_km": 1.02
+    }
+  }
+]
