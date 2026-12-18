@@ -7,6 +7,7 @@ Globals:
     Timeout: 30
 
 Resources:
+
   Api:
     Type: AWS::Serverless::HttpApi
     Properties:
@@ -146,7 +147,34 @@ Resources:
             Path: /recommend-location
             Method: get
 
+  NearbyFn:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: clear-air-window-nearby
+      CodeUri: src/
+      Handler: nearby.handler
+      Timeout: 25
+      Environment:
+        Variables:
+          SEARCH_CACHE_TABLE: !Ref SearchCacheTable
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action:
+                - dynamodb:GetItem
+                - dynamodb:PutItem
+                - dynamodb:UpdateItem
+              Resource: !GetAtt SearchCacheTable.Arn
+      Events:
+        Nearby:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref Api
+            Path: /nearby
+            Method: get
+
 Outputs:
+
   ApiUrl:
     Value: !Sub "https://${Api}.execute-api.${AWS::Region}.amazonaws.com"
 
@@ -168,6 +196,9 @@ Outputs:
   RecommendLocationFunctionName:
     Value: !Ref RecommendLocationFn
 
+  NearbyFunctionName:
+    Value: !Ref NearbyFn
+
   RecommendApiUrl:
     Value: !Sub "https://${Api}.execute-api.${AWS::Region}.amazonaws.com/recommend"
 
@@ -176,3 +207,6 @@ Outputs:
 
   RecommendLocationApiUrl:
     Value: !Sub "https://${Api}.execute-api.${AWS::Region}.amazonaws.com/recommend-location"
+
+  NearbyApiUrl:
+    Value: !Sub "https://${Api}.execute-api.${AWS::Region}.amazonaws.com/nearby"
