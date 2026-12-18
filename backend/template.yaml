@@ -44,6 +44,21 @@ Resources:
         - AttributeName: timestamp
           KeyType: RANGE
 
+  SearchCacheTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: clear-air-window-search-cache
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: cache_key
+          AttributeType: S
+      KeySchema:
+        - AttributeName: cache_key
+          KeyType: HASH
+      TimeToLiveSpecification:
+        AttributeName: expires_at
+        Enabled: true
+
   IngestFn:
     Type: AWS::Serverless::Function
     Properties:
@@ -97,7 +112,17 @@ Resources:
       CodeUri: src/
       Handler: search.handler
       Timeout: 20
-      ReservedConcurrentExecutions: 1
+      Environment:
+        Variables:
+          SEARCH_CACHE_TABLE: !Ref SearchCacheTable
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action:
+                - dynamodb:GetItem
+                - dynamodb:PutItem
+                - dynamodb:UpdateItem
+              Resource: !GetAtt SearchCacheTable.Arn
       Events:
         Search:
           Type: HttpApi
@@ -105,7 +130,7 @@ Resources:
             ApiId: !Ref Api
             Path: /search
             Method: get
-
+            
 Outputs:
   ApiUrl:
     Value: !Sub "https://${Api}.execute-api.${AWS::Region}.amazonaws.com"
@@ -113,11 +138,17 @@ Outputs:
   ReadingsTableName:
     Value: !Ref ReadingsTable
 
+  SearchCacheTableName:
+    Value: !Ref SearchCacheTable
+
   IngestFunctionName:
     Value: !Ref IngestFn
 
   RecommendFunctionName:
     Value: !Ref RecommendFn
+
+  SearchFunctionName:
+    Value: !Ref SearchFn
 
   RecommendApiUrl:
     Value: !Sub "https://${Api}.execute-api.${AWS::Region}.amazonaws.com/recommend"
