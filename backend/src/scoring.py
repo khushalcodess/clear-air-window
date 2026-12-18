@@ -1,77 +1,84 @@
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
+import math
 
 
-def hourly_score(pm25, wind, humidity, temperature, rain):
-    pollution_score = pm25
-
-    wind_adjustment = min(wind * 1.5, 20)
-    humidity_penalty = max(0, humidity - 60) * 0.2
-    heat_penalty = max(0, temperature - 30) * 2
-    rain_penalty = rain * 20
-
-    return max(
-        0,
-        pollution_score
-        - wind_adjustment
-        + humidity_penalty
-        + heat_penalty
-        + rain_penalty
-    )
+TIMEZONE = ZoneInfo("Asia/Kolkata")
+PRACTICE_START_HOUR = 6
+PRACTICE_END_HOUR = 19
+WINDOW_HOURS = 2
 
 
-def find_best_window(hourly, pm25):
-    now = datetime.now(ZoneInfo("Asia/Kolkata"))
-    windows = []
+def find_best_window(forecast, now=None):
+    now = now or datetime.now(TIMEZONE)
+    candidates = []
+    readings = {}
 
-    for i in range(len(hourly["time"]) - 1):
-        start = datetime.fromisoformat(
-            hourly["time"][i]
-        ).replace(tzinfo=now.tzinfo)
+    for item in forecast:
+        try:
+            timestamp = datetime.fromisoformat(
+                item["timestamp"]
+            )
 
-        second = datetime.fromisoformat(
-            hourly["time"][i + 1]
-        ).replace(tzinfo=now.tzinfo)
+            if timestamp.tzinfo is None:
+                timestamp = timestamp.replace(
+                    tzinfo=TIMEZONE
+                )
 
-        end = start + timedelta(hours=2)
+            timestamp = timestamp.astimezone(TIMEZONE)
+            pm25 = float(item["pm25"])
+
+            if not math.isfinite(pm25) or pm25 < 0:
+                continue
+
+            readings[timestamp] = pm25
+
+        except (KeyError, ValueError, TypeError):
+            continue
+
+    for start in sorted(readings):
+        end = start + timedelta(hours=WINDOW_HOURS)
 
         if start < now:
             continue
 
-        if start.hour < 6 or end.hour > 19:
+        if start.hour < PRACTICE_START_HOUR:
             continue
 
-        if second - start != timedelta(hours=1):
+        if end.date() != start.date():
             continue
 
-        scores = []
+        if end.hour > PRACTICE_END_HOUR:
+            continue
 
-        for j in (i, i + 1):
-            scores.append(
-                hourly_score(
-                    pm25,
-                    hourly["wind_speed_10m"][j],
-                    hourly["relative_humidity_2m"][j],
-                    hourly["temperature_2m"][j],
-                    hourly["precipitation"][j]
-                )
-            )
+        hours = [
+            start + timedelta(hours=i)
+            for i in range(WINDOW_HOURS)
+        ]
 
-        windows.append({
+        if not all(hour in readings for hour in hours):
+            continue
+
+        values = [readings[hour] for hour in hours]
+
+        average_pm25 = sum(values) / WINDOW_HOURS
+
+        candidates.append({
             "start": start.isoformat(),
             "end": end.isoformat(),
-            "score": round(sum(scores) / 2, 2),
-            "average_wind_kmh": round(
-                sum(hourly["wind_speed_10m"][i:i+2]) / 2,
-                2
-            ),
-            "average_temperature": round(
-                sum(hourly["temperature_2m"][i:i+2]) / 2,
-                2
-            )
+            "average_pm25": round(average_pm25, 1),
+            "peak_pm25": round(max(values), 1),
+            "score": round(average_pm25, 1)
         })
 
-    if not windows:
+    if not candidates:
         return None
 
-    return min(windows, key=lambda window: window["score"])
+    return min(
+        candidates,
+        key=lambda item: (
+            item["average_pm25"],
+            item["peak_pm25"],
+            item["start"]
+        )
+    )
