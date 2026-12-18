@@ -1,9 +1,11 @@
 AWSTemplateFormatVersion: '2010-09-09'
 Transform: AWS::Serverless-2016-10-31
+
 Globals:
   Function:
     Runtime: python3.12
     Timeout: 30
+
 Resources:
   Api:
     Type: AWS::Serverless::HttpApi
@@ -12,6 +14,7 @@ Resources:
         AllowOrigins: ['*']
         AllowMethods: [GET, OPTIONS]
         AllowHeaders: ['*']
+
   HealthFn:
     Type: AWS::Serverless::Function
     Properties:
@@ -24,6 +27,81 @@ Resources:
             ApiId: !Ref Api
             Path: /health
             Method: get
+
+  ReadingsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: clear-air-window-readings
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: sensor_id
+          AttributeType: S
+        - AttributeName: timestamp
+          AttributeType: S
+      KeySchema:
+        - AttributeName: sensor_id
+          KeyType: HASH
+        - AttributeName: timestamp
+          KeyType: RANGE
+
+  IngestFn:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: clear-air-window-ingest
+      CodeUri: src/
+      Handler: ingest.handler
+      Timeout: 60
+      Environment:
+        Variables:
+          TABLE_NAME: !Ref ReadingsTable
+      Policies:
+        - DynamoDBWritePolicy:
+            TableName: !Ref ReadingsTable
+        - Statement:
+            - Effect: Allow
+              Action:
+                - ssm:GetParameter
+              Resource: !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/clear-air-window/openaq-api-key"
+      Events:
+        IngestSchedule:
+          Type: Schedule
+          Properties:
+            Schedule: rate(30 minutes)
+            Enabled: true
+
+  RecommendFn:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: clear-air-window-recommend
+      CodeUri: src/
+      Handler: recommend.handler
+      Timeout: 25
+      Environment:
+        Variables:
+          TABLE_NAME: !Ref ReadingsTable
+      Policies:
+        - DynamoDBReadPolicy:
+            TableName: !Ref ReadingsTable
+      Events:
+        Recommend:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref Api
+            Path: /recommend
+            Method: get
+
 Outputs:
   ApiUrl:
     Value: !Sub "https://${Api}.execute-api.${AWS::Region}.amazonaws.com"
+
+  ReadingsTableName:
+    Value: !Ref ReadingsTable
+
+  IngestFunctionName:
+    Value: !Ref IngestFn
+
+  RecommendFunctionName:
+    Value: !Ref RecommendFn
+
+  RecommendApiUrl:
+    Value: !Sub "https://${Api}.execute-api.${AWS::Region}.amazonaws.com/recommend"
