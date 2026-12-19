@@ -516,7 +516,7 @@ if (first) {
 
           <span className="live-pill">
             <span className="status-dot" />
-            API-powered forecasts
+            Powered by AWS
           </span>
         </div>
       </header>
