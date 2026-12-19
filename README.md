@@ -1,408 +1,210 @@
+<div align="center">
 
 # Clear Air Window
 
 ### Find a better place and time to play.
 
-An intelligent, location-aware cricket practice planner that combines air quality forecasts, weather conditions and daylight availability to help players make better-informed outdoor practice decisions.
+A location-aware cricket practice planner that turns air-quality and weather forecasts into a clear answer: **which ground, and which two hours.**
 
-**Built for WinterHacks 2026 | Powered by AWS**
+Built for **WinterHacks 2026** · Bharat Builds Tour, Event 03 · WeMakeDevs × AWS Builder Center
 
-[![Live Demo](https://img.shields.io/badge/Live_Demo-Visit_Application-2563EB?style=for-the-badge)](https://clear-air-window-ttrfar.amplify.app)
+[![Live Demo](https://img.shields.io/badge/Live_Demo-Open_the_app-2563EB?style=for-the-badge)](https://clear-air-window-ttrfar.amplify.app)
 ![AWS](https://img.shields.io/badge/AWS-Serverless-FF9900?style=for-the-badge)
-![React](https://img.shields.io/badge/React-Frontend-61DAFB?style=for-the-badge)
+![React](https://img.shields.io/badge/React-Vite-61DAFB?style=for-the-badge)
 ![Python](https://img.shields.io/badge/Python-3.12-3776AB?style=for-the-badge)
 
 [![Quality Gate Status](https://sonarcloud.io/api/project_badges/measure?project=khushalcodess_clear-air-window&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=khushalcodess_clear-air-window)
-[![Security Rating](https://sonarcloud.io/api/project_badges/measure?project=khushalcodess_clear-air-window&metric=security_rating)](https://sonarcloud.io/summary/new_code?id=khushalcodess_clear-air-window)
-[![Reliability Rating](https://sonarcloud.io/api/project_badges/measure?project=khushalcodess_clear-air-window&metric=reliability_rating)](https://sonarcloud.io/summary/new_code?id=khushalcodess_clear-air-window)
+
+[**Live app**](https://clear-air-window-ttrfar.amplify.app) · [**Demo video**](https://youtu.be/REPLACE_WITH_VIDEO_ID) · [**Architecture**](docs/ARCHITECTURE.md) · [**Testing**](docs/TESTING.md)
+
+</div>
 
 ---
 
-## Overview
+## Contents
 
-Clear Air Window helps cricket players, coaches and sports enthusiasts answer a practical question:
-
-**Where and when should we practise cricket considering upcoming air quality and weather conditions?**
-
-Instead of simply displaying environmental data, Clear Air Window transforms forecasts into actionable ground recommendations and two-hour daylight practice windows.
-
-### Live Application
-
-https://clear-air-window-ttrfar.amplify.app
-
----
-
-## Problem Statement
-
-Winter brings several challenges for outdoor sports in India:
-
-- Elevated particulate matter concentrations.
-- Morning fog and reduced visibility.
-- Unpredictable weather conditions.
-- Limited daylight hours.
-- Difficulty comparing environmental conditions across cricket grounds.
-
-Traditional weather and air quality applications provide useful information, but players must interpret that information themselves to plan practice sessions.
-
-Clear Air Window bridges this gap by combining environmental forecasts with location-aware cricket ground discovery and an explainable recommendation engine.
-
-## Our Solution
-
-| Where to play | When to play | What to expect |
-|---|---|---|
-| Discover and compare cricket grounds. | Identify a preferred two-hour daylight window. | Understand predicted pollution, visibility, fog and weather conditions. |
+1. [The problem](#the-problem)
+2. [What it does](#what-it-does)
+3. [Screenshots](#screenshots)
+4. [How the recommendation works](#how-the-recommendation-works)
+5. [Architecture](#architecture)
+6. [API](#api)
+7. [Run it yourself](#run-it-yourself)
+8. [Security and privacy](#security-and-privacy)
+9. [Limitations](#limitations)
+10. [Data sources and attribution](#data-sources-and-attribution)
+11. [AI tools disclosure](#ai-tools-disclosure)
+12. [Project details](#project-details)
 
 ---
 
-## Application Screenshots
+## The problem
 
-### Home Page
+In winter, people who play outdoor cricket in Indian cities face a daily guess: is the air too polluted this morning, will fog cut visibility, is tomorrow better, and is another ground nearby any better? Air-quality apps show a city-wide reading for right now. They do not compare grounds, and they do not weigh PM2.5, fog, visibility and rain together over the next two days.
 
-Search for a city, enter a specific cricket ground or use your current location.
+## What it does
 
-![Clear Air Window Homepage](docs/screenshots/homepage.png)
+Clear Air Window finds cricket grounds and recommends the best **two-hour daylight practice window** in the next 48 hours for each of them. One search page supports three modes:
 
-### Ground Discovery and Recommendations
-
-Discover cricket grounds and compare recommended practice windows.
-
-![Ground Discovery](docs/screenshots/ground-discovery.png)
-
-### Hourly Air Quality Forecast
-
-Explore upcoming PM2.5 concentrations and understand the recommended practice period.
-
-![Hourly Forecast](docs/screenshots/hourly-forecast.png)
-
-### Mobile Experience
-
-A responsive interface designed for planning practice on the go.
-
-![Mobile View](docs/screenshots/mobile-view.png)
-
----
-
-## Key Features
-
-| Feature | Description |
+| You do this | You get |
 |---|---|
-| GPS Discovery | Find nearby cricket grounds using browser geolocation. |
-| City Search | Discover and compare cricket grounds in a selected city. |
-| Ground Search | Find a specific cricket ground by name and location. |
-| Ground Ranking | Compare evaluated grounds using environmental conditions and distance. |
-| Practice Window | Recommend a two-hour outdoor practice period. |
-| Daylight Awareness | Use sunrise and sunset forecasts to avoid nighttime recommendations. |
-| Air Quality Forecast | Display predicted average and peak PM2.5 concentrations. |
-| Weather Intelligence | Evaluate fog, visibility, rainfall, temperature and wind. |
-| Hourly Forecast | Visualize up to 48 hours of upcoming air quality forecasts. |
-| Navigation | Open ground locations and directions in external mapping services. |
-| Responsive Design | Support desktop and mobile devices. |
-| Error Handling | Handle invalid searches, denied GPS permissions and unavailable services. |
+| Tap **Use my current location** | The best **3** grounds within 10 km of you |
+| Type a **city**, for example `Pune` | The best **4** grounds around the city centre |
+| Type a **ground, city and state**, for example `Brabourne Stadium Mumbai Maharashtra` | That specific ground, with its address and forecast |
 
----
+Every ground card shows the recommended window, predicted average and peak PM2.5, minimum visibility, fog, temperature, rainfall, wind speed and distance. A **Directions** button opens the route in Google Maps, and a **Show hourly forecast** button scrolls to a 48-hour PM2.5 chart for that ground. The interface is responsive and handles denied location permission, invalid searches and unavailable services.
 
-## How It Works
+The app is open about what it does not know. Forecasts are regional model estimates, grounds in one city often share nearly the same forecast, and every result is labelled *Forecast only* unless a measuring station is linked. When grounds score the same, the app says so and sorts them by distance.
+
+## Screenshots
+
+| Home | Ground results |
+|---|---|
+| ![Home page](docs/screenshots/homepage.png) | ![Ground discovery](docs/screenshots/ground-discovery.png) |
+
+| Hourly forecast | Mobile |
+|---|---|
+| ![Hourly forecast](docs/screenshots/hourly-forecast.png) | ![Mobile view](docs/screenshots/mobile-view.png) |
+
+## How the recommendation works
 
 ```mermaid
 flowchart TD
-    A[User opens Clear Air Window] --> B{Choose search mode}
-    B --> C[City search]
-    B --> D[Specific ground search]
-    B --> E[GPS discovery]
-    C --> F[Discover cricket grounds]
-    D --> F
-    E --> F
-    F --> G[Retrieve air quality and weather forecasts]
-    G --> H[Evaluate daylight practice windows]
-    H --> I[Score environmental conditions]
-    I --> J[Rank evaluated grounds]
-    J --> K[Display recommendations]
-    K --> L[Explore hourly forecasts and directions]
+    A["User searches or taps GPS"] --> B["Find cricket grounds"]
+    B --> C["Fetch PM2.5 and weather forecasts for each ground"]
+    C --> D["Evaluate two-hour windows inside daylight"]
+    D --> E["Exclude unsuitable windows"]
+    E --> F["Score each remaining window"]
+    F --> G["Rank grounds by their best window"]
+    G --> H["Show best grounds, windows, directions and chart"]
 ```
 
-## Recommendation Engine
+1. **Discover grounds** through OpenStreetMap (Nominatim), plus a small curated list of Surat grounds.
+2. **Fetch forecasts** from Open-Meteo for each ground's coordinates: hourly PM2.5, visibility, fog, temperature, wind, precipitation, and sunrise and sunset.
+3. **Evaluate every consecutive two-hour window** that falls inside daylight. Windows with forecast thunderstorms or severely reduced visibility are excluded.
+4. **Score** each window. Lower is better.
 
-Clear Air Window uses an explainable, rule-based recommendation algorithm.
+   ```text
+   Score = average predicted PM2.5
+         + visibility penalty
+         + fog penalty
+         + rainfall penalty
+   ```
+5. **Rank** grounds by the score of their best window, then by visibility, then by distance. Scores are rounded first so that negligible differences cannot outweigh distance.
+6. **Explain** the result: confidence level, forecast limitations and a disclaimer are returned with every recommendation.
 
-### 1. Ground Discovery
+The scoring rules are **project-defined heuristics, not medically validated safety thresholds**. The app compares evaluated options; it never claims that outdoor activity is safe. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for details.
 
-Cricket grounds are identified using location search services and available geographic information.
-
-The system supports three discovery modes:
-
-- City-based discovery.
-- Specific ground search.
-- GPS-based nearby discovery.
-
-### 2. Environmental Forecasts
-
-For each evaluated ground, the backend retrieves available forecasts for:
-
-- PM2.5 concentration.
-- Visibility.
-- Fog conditions.
-- Temperature.
-- Wind speed.
-- Precipitation.
-- Sunrise and sunset.
-
-### 3. Practice Window Evaluation
-
-Consecutive two-hour forecast windows are evaluated against daylight availability and environmental conditions.
-
-Windows with certain unsuitable weather conditions, such as thunderstorms or severely reduced visibility, are excluded.
-
-### 4. Environmental Scoring
-
-The recommendation score combines predicted pollution and weather penalties.
-
-```text
-Environmental Score =
-    Average Predicted PM2.5
-    + Visibility Penalty
-    + Fog Penalty
-    + Rainfall Penalty
-```
-
-Lower scores represent comparatively preferable forecast conditions within the evaluated options.
-
-Peak PM2.5 concentration is also considered when distinguishing candidate practice windows.
-
-### 5. Ground Ranking
-
-Evaluated grounds are ranked using environmental scores, visibility and distance.
-
-Nearby grounds may receive similar forecasts because regional environmental models do not always distinguish conditions at individual cricket grounds.
-
-### 6. Recommendation
-
-The frontend presents:
-
-- Recommended cricket ground.
-- Preferred practice date and time.
-- Average and peak predicted PM2.5.
-- Expected weather conditions.
-- Hourly forecast visualization.
-- Forecast limitations and confidence information.
-
-> Recommendations are comparative planning estimates, not medical advice or guarantees of safe outdoor activity.
-
----
-
-## AWS Architecture
-
-Clear Air Window uses a serverless AWS architecture to support frontend hosting, API processing, environmental data ingestion and caching.
+## Architecture
 
 ```mermaid
 flowchart TB
-    USER["Users / Cricket Players"]
+    USER["Players and coaches"] --> AMP["AWS Amplify<br/>React + Vite frontend"]
+    AMP -->|HTTPS| APIGW["Amazon API Gateway<br/>HTTP API"]
 
-    subgraph FRONTEND["Frontend"]
-        AMPLIFY["AWS Amplify"]
-        REACT["React + Vite"]
-        AMPLIFY --> REACT
+    subgraph BACKEND["AWS serverless backend, ap-southeast-2"]
+        APIGW --> FIND["Lambda: /find"]
+        APIGW --> RECLOC["Lambda: /recommend-location"]
+        APIGW --> OTHER["Lambda: /search /recommend<br/>/reverse-geocode /nearby /compare-grounds /health"]
+        FIND --> CACHE[("DynamoDB<br/>search cache + rate limiter")]
+        EB["Amazon EventBridge<br/>every 30 minutes"] --> ING["Lambda: ingest"]
+        ING --> READ[("DynamoDB<br/>air-quality readings")]
+        SSM["Systems Manager<br/>Parameter Store"] --> ING
     end
 
-    subgraph AWS["AWS Serverless Backend"]
-        API["Amazon API Gateway"]
-
-        FIND["AWS Lambda - Ground Discovery"]
-        REC["AWS Lambda - Recommendations"]
-        HEALTH["AWS Lambda - Health Check"]
-        INGEST["AWS Lambda - Data Ingestion"]
-
-        CACHE[("DynamoDB Search Cache")]
-        READINGS[("DynamoDB Air Quality Readings")]
-
-        EVENT["Amazon EventBridge"]
-        SSM["AWS Systems Manager Parameter Store"]
-
-        API --> FIND
-        API --> REC
-        API --> HEALTH
-
-        FIND --> CACHE
-        REC --> READINGS
-
-        EVENT --> INGEST
-        INGEST --> SSM
-        INGEST --> READINGS
-    end
-
-    subgraph EXTERNAL["External Data Providers"]
-        OSM["OpenStreetMap / Nominatim"]
-        METEO["Open-Meteo Forecast APIs"]
-        OPENAQ["OpenAQ API"]
-    end
-
-    USER --> AMPLIFY
-    REACT --> API
-    FIND --> OSM
-    FIND --> METEO
-    REC --> METEO
-    INGEST --> OPENAQ
+    FIND --> OSM["OpenStreetMap Nominatim"]
+    FIND --> OM["Open-Meteo<br/>air quality + weather"]
+    RECLOC --> OM
+    ING --> OAQ["OpenAQ"]
 ```
 
-### AWS Services Used
-
-| AWS Service | Responsibility |
+| AWS service | Role in the project |
 |---|---|
-| AWS Amplify | Frontend hosting and continuous deployment. |
-| Amazon API Gateway | Public HTTP API endpoints. |
-| AWS Lambda | Ground discovery, ranking, recommendations and data ingestion. |
-| Amazon DynamoDB | Monitoring readings and search caching. |
-| Amazon EventBridge | Scheduled air quality data ingestion. |
-| AWS Systems Manager Parameter Store | Server-side OpenAQ API key storage. |
-| AWS SAM | Infrastructure as code and backend deployment. |
+| **AWS Lambda** (Python 3.12) | Ground discovery, forecast scoring, ranking, recommendations and ingestion |
+| **Amazon API Gateway** (HTTP API) | Public HTTPS endpoints with CORS and throttling |
+| **Amazon DynamoDB** | Measured readings, a 24-hour search cache and a shared rate limiter |
+| **Amazon EventBridge** | Triggers OpenAQ ingestion every 30 minutes |
+| **AWS Systems Manager Parameter Store** | Holds the OpenAQ API key as a SecureString |
+| **AWS Amplify** | Frontend hosting and deployment |
+| **Amazon CloudWatch** | Logs and troubleshooting |
+| **AWS SAM / CloudFormation** | The whole backend is infrastructure as code |
+| **IAM** | Scoped permissions per function |
 
-**Backend deployment region:** `ap-southeast-2`
+## API
 
-### Why Serverless?
+Base URL: `https://fclp0middf.execute-api.ap-southeast-2.amazonaws.com`
 
-- No dedicated application server to maintain.
-- Managed infrastructure.
-- On-demand request processing.
-- Independent backend functions.
-- Scheduled environmental data collection.
-- Pay-per-use infrastructure model.
-
----
-
-## Technology Stack
-
-| Category | Technologies |
-|---|---|
-| Frontend | React, Vite, JavaScript |
-| Styling | CSS, Manrope |
-| Icons | Lucide React |
-| Backend | Python 3.12 |
-| Cloud | Amazon Web Services |
-| Database | Amazon DynamoDB |
-| Infrastructure | AWS SAM, CloudFormation |
-| Air Quality | OpenAQ, Open-Meteo |
-| Weather | Open-Meteo |
-| Geographic Data | OpenStreetMap, Nominatim |
-| Code Quality | ESLint, SonarQube Cloud |
-| Version Control | Git, GitHub |
-
----
-
-## API Reference
-
-### Base URL
-
-```text
-https://fclp0middf.execute-api.ap-southeast-2.amazonaws.com
-```
-
-| Method | Endpoint | Description |
+| Method | Endpoint | Purpose |
 |---|---|---|
-| GET | `/health` | Backend health check. |
-| GET | `/find` | Unified ground discovery and ranking. |
-| GET | `/search` | Location search. |
-| GET | `/nearby` | Nearby ground discovery. |
-| GET | `/compare-grounds` | Ground comparison. |
-| GET | `/recommend` | Curated ground recommendation. |
-| GET | `/recommend-location` | Coordinate-based recommendation. |
-| GET | `/reverse-geocode` | Coordinate-to-location lookup. |
-
-### Example Requests
-
-**Health Check**
-
-```http
-GET /health
-```
-
-**City Search**
+| GET | `/find?lat=..&lon=..` | Best grounds near a GPS position |
+| GET | `/find?q=..` | City search or specific ground search (detected automatically) |
+| GET | `/recommend-location?lat=..&lon=..` | Forecast and best window for any coordinates, including the hourly series |
+| GET | `/search?q=..` | Location search |
+| GET | `/reverse-geocode?lat=..&lon=..` | City and state for a position |
+| GET | `/recommend?ground_id=..` | Curated ground with a linked monitoring station |
+| GET | `/nearby`, `/compare-grounds` | Earlier discovery and comparison endpoints, kept for compatibility |
+| GET | `/health` | Health check |
 
 ```http
 GET /find?q=Pune
-```
-
-**Specific Ground Search**
-
-```http
 GET /find?q=Brabourne%20Stadium%20Mumbai%20Maharashtra
+GET /find?lat=21.1664&lon=72.8641
 ```
 
-**GPS Discovery**
+Abridged response of `/find` (GPS, Surat):
 
-```http
-GET /find?lat=21.17&lon=72.83
+```json
+{
+  "ok": true,
+  "mode": "gps",
+  "radius_km": 10,
+  "discovered_count": 7,
+  "best_ground": { "name": "Katargam Cricket Ground", "distance_km": 7.27, "rank": 1 },
+  "results": [
+    {
+      "name": "Katargam Cricket Ground",
+      "distance_km": 7.27,
+      "directions_url": "https://www.google.com/maps/dir/?api=1&destination=21.2267071,72.83690861",
+      "recommended_window": {
+        "start": "2026-12-20T06:00:00+05:30",
+        "end": "2026-12-20T08:00:00+05:30",
+        "average_pm25": 33.8,
+        "minimum_visibility_km": 10.94,
+        "fog_detected": false
+      },
+      "confidence": { "level": "low", "mode": "forecast_only" }
+    }
+  ],
+  "warnings": ["Search coverage depends on OpenStreetMap and may be incomplete."],
+  "attribution": "© OpenStreetMap contributors"
+}
 ```
 
-**Location Recommendation**
+## Run it yourself
 
-```http
-GET /recommend-location?lat=21.17&lon=72.83
-```
-
----
-
-## Project Structure
-
-```text
-clear-air-window/
-├── backend/
-│   ├── src/
-│   │   ├── health.py
-│   │   ├── ingest.py
-│   │   ├── forecast.py
-│   │   ├── weather.py
-│   │   ├── scoring.py
-│   │   ├── confidence.py
-│   │   ├── recommend.py
-│   │   ├── recommend_location.py
-│   │   ├── find_grounds.py
-│   │   ├── ground_search.py
-│   │   ├── ground_details.py
-│   │   ├── ranking.py
-│   │   ├── search_cache.py
-│   │   └── grounds.json
-│   ├── template.yaml
-│   └── samconfig.toml
-├── frontend/
-│   ├── public/
-│   ├── src/
-│   │   ├── App.jsx
-│   │   ├── App.css
-│   │   ├── api.js
-│   │   ├── find.js
-│   │   ├── nearby.js
-│   │   └── location.js
-│   └── package.json
-├── docs/
-│   └── screenshots/
-├── sonar-project.properties
-├── .gitignore
-└── README.md
-```
-
-The structure above highlights the principal application files.
-
----
-
-## Getting Started
-
-### Prerequisites
-
-- Git
-- Node.js and npm
-- Python 3.12
-- AWS CLI
-- AWS SAM CLI
-- AWS account for backend deployment
-- OpenAQ API key for monitoring data ingestion
-
-### Clone the Repository
+**Requirements:** Git, Node.js and npm, Python 3.12, AWS CLI, AWS SAM CLI, an AWS account, and an OpenAQ API key.
 
 ```bash
 git clone https://github.com/khushalcodess/clear-air-window.git
 cd clear-air-window
 ```
 
-### Frontend Setup
+### Backend
+
+```bash
+# Store the OpenAQ key as a SecureString. Never commit keys.
+aws ssm put-parameter --name /clear-air-window/openaq-api-key \
+  --type SecureString --value "<YOUR_KEY>" --region ap-southeast-2
+
+cd backend
+sam validate
+sam build
+sam deploy --guided --region ap-southeast-2
+```
+
+Python 3.12 must be the interpreter used for `sam build`, because Lambda runs 3.12.
+
+### Frontend
 
 ```bash
 cd frontend
@@ -410,193 +212,68 @@ npm ci
 npm run dev
 ```
 
-Open the local development URL displayed in the terminal.
-
-### Environment Configuration
-
-Create `frontend/.env.local` if a custom backend URL is required.
+To point the app at your own backend, create `frontend/.env.local`:
 
 ```env
-VITE_API_URL=https://your-api-gateway-url
+VITE_API_URL=https://<your-api-id>.execute-api.ap-southeast-2.amazonaws.com
 ```
 
-The application otherwise uses its configured deployed backend URL.
-
-### Frontend Validation
+Checks before deploying:
 
 ```bash
 npm run lint
 npm run build
 ```
 
-### Backend Setup
+## Security and privacy
 
-From the repository root:
+- **CORS** is restricted, and **API Gateway throttling** is configured. The current values are in the `Api` resource of [`backend/template.yaml`](backend/template.yaml).
+- **Least privilege:** each function has only the DynamoDB and SSM permissions it needs.
+- **Secrets** live in Systems Manager Parameter Store and are never sent to the browser or committed.
+- **Input validation** runs on every endpoint: coordinate ranges, query length, and rejection of state-level searches.
+- **Location** is read only when you tap the GPS button, and the browser asks for permission first. The app has no accounts and stores no user identity. Coordinates are rounded to about 1 km and used only inside cache keys that expire after 24 hours. Coordinates are also sent to Open-Meteo to get forecasts, and an area derived from them is sent to Nominatim to find grounds.
+- **Known risk:** the API is public on purpose, so judges and players can use it without signing in. CORS and throttling reduce but do not remove the chance of abuse or unexpected AWS cost.
 
-```bash
-cd backend
-sam validate
-sam build
-```
-
-Configure the OpenAQ API key in AWS Systems Manager Parameter Store as a SecureString:
-
-```text
-/clear-air-window/openaq-api-key
-```
-
-Deploy using AWS SAM:
-
-```bash
-sam deploy --guided --region ap-southeast-2
-```
-
-Never commit AWS credentials, API keys or private environment configuration files.
-
----
-
-## Testing and Code Quality
-
-The application was manually tested against the following scenarios:
-
-| Test Scenario | Result |
-|---|---|
-| City search | Passed |
-| Specific ground search | Passed |
-| GPS discovery | Passed |
-| GPS permission denial | Passed |
-| Invalid location validation | Passed |
-| State-only search validation | Passed |
-| Ground ranking | Passed |
-| Daylight-aware recommendations | Passed |
-| Hourly forecast visualization | Passed |
-| Refresh and smooth scrolling | Passed |
-| Map and direction links | Passed |
-| Mobile responsiveness | Passed |
-| Offline error and recovery | Passed |
-
-### Code Quality
-
-- Frontend ESLint checks passed.
-- Production build completed successfully.
-- SonarQube Cloud Quality Gate passed.
-- Reported frontend reliability and regex issues were corrected.
-- Intentional public API access was documented and accepted as a hackathon-specific security risk.
-
-Automated test coverage has not yet been established.
-
-[View SonarQube Dashboard](https://sonarcloud.io/summary/new_code?id=khushalcodess_clear-air-window)
-
----
-
-## Security and Privacy
-
-The application includes the following configured protections:
-
-- Restricted CORS origins.
-- API Gateway request throttling.
-- Scoped DynamoDB permissions.
-- Server-side API key storage.
-- Backend input validation.
-- Browser-controlled geolocation permission.
-
-Public API access is intentional for the hackathon demonstration and does not require user registration.
-
-CORS and throttling do not replace authentication. Potential API abuse, infrastructure costs and location privacy remain known risks.
-
-GPS-based discovery sends location information to the backend and uses external geographic services.
-
-Additional security, privacy and provider-compliance reviews are required before broader production use.
-
----
-
-## Impact
-
-Clear Air Window aims to support better-informed decisions for:
-
-- Cricket players.
-- School and university sports teams.
-- Coaches and practice coordinators.
-- Cricket academies.
-- Outdoor sports enthusiasts.
-
-By combining environmental forecasts with ground discovery, the application reduces the effort required to compare practice locations and times.
-
-Its main contribution is transforming environmental information into practical, explainable sports planning recommendations.
-
----
+SonarQube Cloud is used for static analysis. Reported security and reliability issues were reviewed and addressed without changing the core business logic.
 
 ## Limitations
 
-- Forecasts are regional model estimates rather than direct measurements at individual cricket grounds.
-- Nearby grounds may share similar forecast values.
-- Ground discovery depends on available geographic data.
-- Ground accessibility and availability are not independently verified.
-- Recommendations cover evaluated grounds rather than every possible ground.
-- External service availability and rate limits may affect results.
-- Public Nominatim discovery usage requires further provider-policy review.
-- Environmental scoring is a heuristic and has not been medically validated.
+- **Forecasts are regional model estimates**, not measurements at the pitch. Only some curated Surat grounds have a linked OpenAQ station, and even that station is a few kilometres away.
+- **Grounds in one city often share almost the same forecast**, because the models work on grids several kilometres wide. The app says so and ranks by distance when scores match. The practice window is the more useful output.
+- **Ground discovery depends on OpenStreetMap.** Unmapped or unnamed grounds will not appear, and some results may be playgrounds or paid box-cricket venues. Public access is shown only when OSM records it, and is otherwise unverified.
+- **Nominatim is a free public service** with a strict usage policy. The app rate-limits and caches its requests, but it is built for a demonstration, not for heavy public traffic.
+- **Scoring is a heuristic**, not health guidance.
+- Automated test coverage has not been established yet. See [docs/TESTING.md](docs/TESTING.md).
 
-Clear Air Window does not guarantee safe outdoor activity. Users should consider actual environmental conditions and applicable health guidance before playing.
+Clear Air Window does not guarantee safe outdoor activity. Check actual conditions and follow health guidance before playing.
 
----
+## Data sources and attribution
 
-## Future Scope
-
-- Improved cricket ground discovery infrastructure.
-- Expanded and verified ground coverage.
-- Additional local air quality monitoring stations.
-- Improved forecast calibration.
-- Automated regression testing.
-- Enhanced production security and privacy controls.
-- Personalized practice preferences.
-- Support for additional outdoor sports.
-
----
-
-## Data Sources and Attribution
-
-Clear Air Window uses publicly available environmental and geographic data services.
-
-| Provider | Usage |
+| Provider | Used for |
 |---|---|
-| [Open-Meteo](https://open-meteo.com/) | Air quality and weather forecasts. |
-| [OpenAQ](https://openaq.org/) | Air quality monitoring data. |
-| [OpenStreetMap](https://www.openstreetmap.org/copyright) | Geographic and cricket ground information. |
-| [Nominatim](https://nominatim.org/) | Geographic search and geocoding. |
+| [Open-Meteo](https://open-meteo.com/) | Air-quality and weather forecasts, sunrise and sunset |
+| [OpenAQ](https://openaq.org/) | Measured air quality at monitoring stations |
+| [OpenStreetMap](https://www.openstreetmap.org/copyright) and [Nominatim](https://nominatim.org/) | Cricket ground names, addresses and coordinates |
 
-Geographic data © OpenStreetMap contributors.
+Map data © OpenStreetMap contributors, available under the [Open Database License](https://opendatacommons.org/licenses/odbl/).
 
----
+## AI tools disclosure
 
-## AI Tools Disclosure
+ChatGPT and Claude were used during development for planning, implementation help, debugging, code review, interface refinement and documentation. The project was run, tested, deployed and integrated by the developer, who made the product and architecture decisions.
 
-ChatGPT and Claude were used during development for project planning, implementation assistance, debugging, code review, interface refinement and documentation.
+## Project details
 
----
-
-## Hackathon
-
-| Detail | Information |
+| | |
 |---|---|
-| Event | WinterHacks 2026 |
-| Project | Clear Air Window |
-| Development Period | December 17–20, 2026 |
-| Developer | Khushal Patil |
-| Cloud Platform | Amazon Web Services |
-| Repository | [khushalcodess/clear-air-window](https://github.com/khushalcodess/clear-air-window) |
-| Live Demo | [Clear Air Window](https://clear-air-window-ttrfar.amplify.app) |
-
----
+| **Event** | WinterHacks 2026, December 17–20, 2026 |
+| **Developer** | Khushal Patil |
+| **Repository** | [khushalcodess/clear-air-window](https://github.com/khushalcodess/clear-air-window) |
+| **Live app** | [clear-air-window-ttrfar.amplify.app](https://clear-air-window-ttrfar.amplify.app) |
+| **Backend region** | `ap-southeast-2` (Sydney) |
+| **License** | MIT, see [LICENSE](LICENSE) |
 
 <div align="center">
 
-### Clear Air Window
-
 **Better-informed practice. Better planning.**
-
-Built with React, Python and AWS.
-
-[Live Application](https://clear-air-window-ttrfar.amplify.app) · [GitHub Repository](https://github.com/khushalcodess/clear-air-window)
 
 </div>
