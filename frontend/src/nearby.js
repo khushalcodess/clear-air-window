@@ -1,7 +1,17 @@
-const API_URL = (
+function removeTrailingSlashes(value) {
+  let end = value.length;
+
+  while (end > 0 && value[end - 1] === "/") {
+    end--;
+  }
+
+  return value.slice(0, end);
+}
+
+const API_URL = removeTrailingSlashes(
   import.meta.env.VITE_API_URL ||
   "https://fclp0middf.execute-api.ap-southeast-2.amazonaws.com"
-).replace(/\/+$/, "");
+);
 
 export async function getNearbyGrounds(
   latitude,

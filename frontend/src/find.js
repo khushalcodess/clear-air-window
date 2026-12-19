@@ -1,13 +1,23 @@
-const API_URL = (
+function removeTrailingSlashes(value) {
+  let end = value.length;
+
+  while (end > 0 && value[end - 1] === "/") {
+    end--;
+  }
+
+  return value.slice(0, end);
+}
+
+const API_URL = removeTrailingSlashes(
   import.meta.env.VITE_API_URL ||
   "https://fclp0middf.execute-api.ap-southeast-2.amazonaws.com"
-).replace(/\/+$/, "");
+);
 
 /**
  * One call for every search mode.
- *   findGrounds({ query: "Pune" })                          city, top grounds
- *   findGrounds({ query: "Brabourne Stadium Mumbai ..." })  one ground
- *   findGrounds({ latitude, longitude })                    GPS, best 3 nearby
+ *   findGrounds({ query: "Pune" })
+ *   findGrounds({ query: "Brabourne Stadium Mumbai ..." })
+ *   findGrounds({ latitude, longitude })
  */
 export async function findGrounds(
   { query, latitude, longitude },

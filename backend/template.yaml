@@ -12,9 +12,18 @@ Resources:
     Type: AWS::Serverless::HttpApi
     Properties:
       CorsConfiguration:
-        AllowOrigins: ['*']
-        AllowMethods: [GET, OPTIONS]
-        AllowHeaders: ['*']
+        AllowOrigins:
+          - https://clear-air-window-ttrfar.amplify.app
+          - http://localhost:5173
+        AllowMethods:
+          - GET
+          - OPTIONS
+        AllowHeaders:
+          - Content-Type
+
+      DefaultRouteSettings:
+        ThrottlingBurstLimit: 10
+        ThrottlingRateLimit: 5
 
   HealthFn:
     Type: AWS::Serverless::Function

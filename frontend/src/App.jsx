@@ -400,12 +400,15 @@ function App() {
     }
   }
 
-  function handleForecastClick(ground) {
-    if (selected?.ground_id !== ground.ground_id || chartError) {
-      selectGround(ground);
-    }
-    setScrollRequest(value => value + 1);
+function handleForecastClick(ground) {
+  if (selected?.ground_id !== ground.ground_id || chartError) {
+    void selectGround(ground).catch(() => {
+      setChartError("Hourly forecast unavailable.");
+    });
   }
+
+  setScrollRequest(value => value + 1);
+}
 
   async function runFind(request) {
     const controller = beginRequest();
@@ -420,9 +423,11 @@ function App() {
 
       const first = data.best_ground || data.results[0];
 
-      if (first) {
-        selectGround(first);
-      }
+if (first) {
+  void selectGround(first).catch(() => {
+    setChartError("Hourly forecast unavailable.");
+  });
+}
     } catch (err) {
       if (err.name !== "AbortError") {
         setError(err.message);
@@ -444,10 +449,12 @@ function App() {
       return;
     }
 
-    runFind({ query: text });
+    void runFind({ query: text }).catch(() => {
+      setError("Unable to find cricket grounds. Please try again.");
+    });
   }
 
-  async function useGPS() {
+  async function handleGPS() {
     setGpsLoading(true);
     setError("");
 
@@ -455,10 +462,10 @@ function App() {
       const location = await getCurrentLocation();
       setGpsLoading(false);
 
-      runFind({
-        latitude: location.latitude,
-        longitude: location.longitude
-      });
+      await runFind({
+  latitude: location.latitude,
+  longitude: location.longitude
+});
     } catch (err) {
       setGpsLoading(false);
       setError(err.message);
@@ -537,9 +544,10 @@ function App() {
               </label>
 
               <button
-                className="primary-button"
-                disabled={loading || gpsLoading}
-              >
+  type="submit"
+  className="primary-button"
+  disabled={loading || gpsLoading}
+>
                 <Search />
                 {loading ? "Searching..." : "Find grounds"}
               </button>
@@ -547,7 +555,12 @@ function App() {
               <button
                 type="button"
                 className="secondary-button"
-                onClick={useGPS}
+                onClick={() => {
+                  void handleGPS().catch(() => {
+                    setGpsLoading(false);
+                    setError("Unable to detect your location.");
+                  });
+                }}
                 disabled={gpsLoading || loading}
               >
                 <LocateFixed />
@@ -614,17 +627,19 @@ function App() {
                 </p>
               </div>
 
-              <button
-                type="button"
-                className="secondary-button"
-                onClick={() => {
-                  if (lastRequest.current) {
-                    runFind(lastRequest.current);
-                  }
-                }}
-              >
-                <RefreshCw /> Refresh
-              </button>
+<button
+  type="button"
+  className="secondary-button"
+  onClick={() => {
+    if (lastRequest.current) {
+      void runFind(lastRequest.current).catch(() => {
+        setError("Unable to refresh. Please try again.");
+      });
+    }
+  }}
+>
+  <RefreshCw /> Refresh
+</button>
             </div>
 
             {!isGroundMode && result.best_ground && bestWindow && (
