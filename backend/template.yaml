@@ -173,6 +173,33 @@ Resources:
             Path: /nearby
             Method: get
 
+  CompareGroundsFn:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: clear-air-window-compare-grounds
+      CodeUri: src/
+      Handler: compare_grounds.handler
+      Timeout: 29
+      MemorySize: 256
+      Environment:
+        Variables:
+          SEARCH_CACHE_TABLE: !Ref SearchCacheTable
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action:
+                - dynamodb:GetItem
+                - dynamodb:PutItem
+                - dynamodb:UpdateItem
+              Resource: !GetAtt SearchCacheTable.Arn
+      Events:
+        CompareGrounds:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref Api
+            Path: /compare-grounds
+            Method: get
+
 Outputs:
 
   ApiUrl:
@@ -199,6 +226,9 @@ Outputs:
   NearbyFunctionName:
     Value: !Ref NearbyFn
 
+  CompareGroundsFunctionName:
+    Value: !Ref CompareGroundsFn
+
   RecommendApiUrl:
     Value: !Sub "https://${Api}.execute-api.${AWS::Region}.amazonaws.com/recommend"
 
@@ -210,3 +240,6 @@ Outputs:
 
   NearbyApiUrl:
     Value: !Sub "https://${Api}.execute-api.${AWS::Region}.amazonaws.com/nearby"
+
+  CompareGroundsApiUrl:
+    Value: !Sub "https://${Api}.execute-api.${AWS::Region}.amazonaws.com/compare-grounds"
