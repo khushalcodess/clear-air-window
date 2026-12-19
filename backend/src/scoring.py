@@ -1,3 +1,4 @@
+
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 import math
@@ -18,6 +19,33 @@ def visibility_penalty(visibility_m):
     if visibility_m >= 1000:
         return 15
     return None
+
+
+def is_daylight_window(start, end, conditions):
+    for item in conditions:
+        sunrise = item.get("sunrise")
+        sunset = item.get("sunset")
+
+        if not sunrise or not sunset:
+            return False
+
+        try:
+            rise = datetime.fromisoformat(sunrise)
+            setting = datetime.fromisoformat(sunset)
+
+            if rise.tzinfo is None or setting.tzinfo is None:
+                return False
+
+            if rise >= setting:
+                return False
+
+            if start < rise or end > setting:
+                return False
+
+        except (ValueError, TypeError):
+            return False
+
+    return True
 
 
 def find_best_window(forecast, weather, now=None):
@@ -71,6 +99,10 @@ def find_best_window(forecast, weather, now=None):
             weather_map[hour]
             for hour in hours
         ]
+
+        # Entire practice window must be within daylight.
+        if not is_daylight_window(start, end, conditions):
+            continue
 
         if not all(
             math.isfinite(value) and value >= 0
@@ -143,6 +175,9 @@ def find_best_window(forecast, weather, now=None):
             "average_wind_kmh": round(
                 average_wind, 1
             ),
+            "sunrise": conditions[0]["sunrise"],
+            "sunset": conditions[0]["sunset"],
+            "daylight_verified": True,
             "score": round(score, 2),
             "score_breakdown": {
                 "pollution": round(average_pm25, 2),
