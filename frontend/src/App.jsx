@@ -1,781 +1,741 @@
-import { useEffect, useState } from "react";
+import { useState, useRef, useEffect } from "react";
 import {
-  Wind,
-  MapPin,
-  Clock,
-  Activity,
-  ShieldCheck,
-  ShieldAlert,
-  RefreshCw,
-  Info,
-  AlertTriangle,
-  Thermometer,
-  CalendarDays,
-  CheckCircle2,
-  BarChart3,
-  Radio,
-  Check,
+  Wind, Search, LocateFixed, MapPin,
+  Trophy, Eye, CloudFog, CalendarDays,
+  Thermometer, CloudRain, Shield,
+  AlertCircle, Navigation, RefreshCw
 } from "lucide-react";
 
-const API_URL =
-  "https://fclp0middf.execute-api.ap-southeast-2.amazonaws.com";
+import { getLocationRecommendation } from "./api";
+import { findGrounds } from "./find";
+import { getCurrentLocation } from "./location";
 
-const GROUNDS = [
-  {
-    id: "surat_01",
-    name: "VNSGU Cricket Ground",
-  },
-  {
-    id: "surat_02",
-    name: "Lalbhai Contractor Stadium",
-  },
-  {
-    id: "surat_03",
-    name: "Katargam Cricket Ground",
-  },
-];
+import "./App.css";
 
-const TIME_ZONE = "Asia/Kolkata";
-const FRESH_MINUTES = 60;
-const STALE_MINUTES = 180;
+const IST = "Asia/Kolkata";
 
-const timeFormatter = new Intl.DateTimeFormat("en-IN", {
-  hour: "numeric",
-  minute: "2-digit",
-  hour12: true,
-  timeZone: TIME_ZONE,
-});
+const formatTime = (value) =>
+  new Date(value).toLocaleTimeString("en-IN", {
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+    timeZone: IST
+  });
 
-const dateFormatter = new Intl.DateTimeFormat("en-IN", {
-  day: "numeric",
-  month: "short",
-  year: "numeric",
-  timeZone: TIME_ZONE,
-});
+const formatDate = (value) =>
+  new Date(value).toLocaleDateString("en-IN", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: IST
+  });
 
-function validNumber(value) {
+const shortDate = (value) =>
+  new Date(value).toLocaleDateString("en-IN", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    timeZone: IST
+  });
+
+const dateKey = (value) =>
+  new Date(value).toLocaleDateString("en-CA", { timeZone: IST });
+
+// "Today · Sat, 19 Dec" / "Tomorrow · Sun, 20 Dec" / "Mon, 21 Dec"
+function dayLabel(value) {
+  const key = dateKey(value);
+
+  if (key === dateKey(Date.now())) {
+    return `Today · ${shortDate(value)}`;
+  }
+
+  if (key === dateKey(Date.now() + 24 * 60 * 60 * 1000)) {
+    return `Tomorrow · ${shortDate(value)}`;
+  }
+
+  return shortDate(value);
+}
+
+const ACCESS_LABELS = {
+  yes: "Public access",
+  permissive: "Public access",
+  customers: "Customers only",
+  private: "Private",
+  permit: "Permit required",
+  no: "No public access"
+};
+
+const DISTANCE_FROM = {
+  gps: "from you",
+  city: "from city centre"
+};
+
+const DISTANCE_TILE = {
+  gps: "Distance from you",
+  city: "Distance from centre"
+};
+
+function directionsUrl(ground) {
   return (
-    value !== null &&
-    value !== undefined &&
-    value !== "" &&
-    Number.isFinite(Number(value))
+    ground.directions_url ||
+    "https://www.google.com/maps/dir/?api=1&destination=" +
+      `${ground.latitude},${ground.longitude}`
   );
 }
 
-function formatNumber(value, digits = 0) {
-  return validNumber(value)
-    ? Number(value).toFixed(digits)
-    : "—";
+function Metric({ icon: Icon, label, value }) {
+  return (
+    <div className="metric-tile">
+      <Icon />
+      <span className="muted">{label}</span>
+      <strong>{value ?? "Unavailable"}</strong>
+    </div>
+  );
 }
 
-function validDate(value) {
-  return Boolean(value) &&
-    Number.isFinite(new Date(value).getTime());
-}
-
-function formatTime(value) {
-  return validDate(value)
-    ? timeFormatter.format(new Date(value)).toUpperCase()
-    : "—";
-}
-
-function formatDate(value) {
-  if (!validDate(value)) return "Date unavailable";
-
-  const target = dateFormatter.format(new Date(value));
-  const today = dateFormatter.format(new Date());
-  const tomorrow = dateFormatter.format(
-    new Date(Date.now() + 86400000)
+function ForecastChart({ forecast }) {
+  const points = (forecast || []).filter(
+    (item) => Number.isFinite(item.pm25)
   );
 
-  if (target === today) return "Today";
-  if (target === tomorrow) return "Tomorrow";
-
-  return target;
-}
-
-function formatRange(start, end) {
-  const first = formatTime(start);
-  const last = formatTime(end);
-
-  if (first.slice(-2) === last.slice(-2)) {
-    return `${first.slice(0, -2).trim()} – ${last}`;
+  if (points.length < 2) {
+    return (
+      <div className="timeline-empty">
+        Hourly forecast unavailable.
+      </div>
+    );
   }
 
-  return `${first} – ${last}`;
-}
+  const max = Math.max(10, ...points.map(p => p.pm25));
+  const width = 700;
+  const height = 180;
 
-function formatAge(value) {
-  if (!validNumber(value)) return "Unavailable";
+  const coordinates = points.map((p, i) => {
+    const x = 35 + i * 645 / (points.length - 1);
+    const y = 150 - p.pm25 / max * 125;
+    return `${x},${y}`;
+  }).join(" ");
 
-  const minutes = Math.max(0, Math.round(Number(value)));
-  const hours = Math.floor(minutes / 60);
-  const remaining = minutes % 60;
-
-  if (minutes === 0) return "Just now";
-  if (hours === 0) return `${minutes} min ago`;
-
-  return `${hours} h ${remaining} min ago`;
-}
-
-function getAirCategory(value) {
-  if (!validNumber(value) || Number(value) < 0) {
-    return { label: "Unavailable", className: "unknown" };
-  }
-
-  const pm = Number(value);
-
-  if (pm <= 30)
-    return { label: "Good", className: "good" };
-
-  if (pm <= 60)
-    return {
-      label: "Satisfactory",
-      className: "satisfactory",
-    };
-
-  if (pm <= 90)
-    return { label: "Moderate", className: "moderate" };
-
-  if (pm <= 120)
-    return { label: "Poor", className: "poor" };
-
-  if (pm <= 250)
-    return { label: "Very Poor", className: "very-poor" };
-
-  return { label: "Severe", className: "severe" };
-}
-
-function getConfidence(level, hasData, stale) {
-  if (!hasData || stale) {
-    return { label: "Low", className: "low" };
-  }
-
-  if (level === "high") {
-    return { label: "High", className: "high" };
-  }
-
-  if (level === "moderate" || level === "medium") {
-    return { label: "Medium", className: "medium" };
-  }
-
-  return { label: "Low", className: "low" };
-}
-
-function getFreshness(age) {
-  if (!validNumber(age)) {
-    return { label: "Unavailable", className: "unknown" };
-  }
-
-  if (age > STALE_MINUTES) {
-    return { label: "Stale", className: "stale" };
-  }
-
-  if (age > FRESH_MINUTES) {
-    return { label: "Aging", className: "aging" };
-  }
-
-  return { label: "Fresh", className: "fresh" };
-}
-
-function LoadingSkeleton() {
   return (
-    <div
-      className="loading-layout"
-      role="status"
-      aria-live="polite"
-    >
-      <p className="muted">Updating your practice window…</p>
+    <div className="forecast-chart">
+      <svg
+        viewBox={`0 0 ${width} ${height}`}
+        role="img"
+        aria-label="Hourly predicted PM2.5 concentration"
+      >
+        {[0, 0.25, 0.5, 0.75, 1].map(fraction => {
+          const y = 150 - fraction * 125;
 
-      <section className="card skeleton-hero" aria-hidden="true">
-        <div className="skeleton skeleton-short" />
-        <div className="skeleton skeleton-large" />
-        <div className="skeleton skeleton-medium" />
-        <div className="skeleton skeleton-large" />
-      </section>
+          return (
+            <g key={fraction}>
+              <line
+                x1="35" y1={y}
+                x2="680" y2={y}
+                stroke="var(--border)"
+              />
+              <text x="2" y={y + 4} fontSize="10">
+                {Math.round(max * fraction)}
+              </text>
+            </g>
+          );
+        })}
 
-      <div className="details-grid" aria-hidden="true">
-        <section className="card skeleton-card">
-          <div className="skeleton skeleton-medium" />
-          <div className="skeleton skeleton-chart" />
-        </section>
+        <polyline
+          points={coordinates}
+          fill="none"
+          stroke="var(--accent)"
+          strokeWidth="2.5"
+          strokeLinejoin="round"
+        />
+      </svg>
 
-        <section className="card skeleton-card">
-          <div className="skeleton skeleton-medium" />
-          <div className="skeleton skeleton-large" />
-          <div className="skeleton skeleton-short" />
-        </section>
+      <div className="timeline-footer">
+        <span className="muted">
+          {formatDate(points[0].timestamp)} ·{" "}
+          {formatTime(points[0].timestamp)}
+        </span>
+        <span className="muted">
+          {formatDate(points.at(-1).timestamp)} ·{" "}
+          {formatTime(points.at(-1).timestamp)}
+        </span>
       </div>
     </div>
   );
 }
 
-function ErrorState({ onRetry }) {
+function GroundCard({ ground, mode, selected, onSelect }) {
+  const w = ground.recommended_window;
+  const accessLabel = ACCESS_LABELS[ground.access];
+  const hasDistance = Number.isFinite(ground.distance_km);
+  const curated = ground.source === "Local ground directory";
+
   return (
-    <section className="card error-state" aria-live="polite">
-      <AlertTriangle className="error-icon" aria-hidden="true" />
+    <article
+      className={`card ground-card ${selected ? "selected" : ""}`}
+    >
+      <div className="ground-card-header">
+        <span className="rank-number">{ground.rank ?? "—"}</span>
 
-      <h2>We couldn't load your recommendation</h2>
+        <div className="ground-card-title">
+          <h3>{ground.name}</h3>
 
-      <p className="muted">
-        The data service may be temporarily unavailable.
-        Check your internet connection and try again.
-      </p>
+          <p className="ground-address">{ground.address}</p>
 
-      <button className="primary-button" onClick={onRetry}>
-        <RefreshCw aria-hidden="true" />
-        Try again
-      </button>
-    </section>
+          <div className="ground-badges">
+            {ground.recommended && (
+              <span className="ground-badge best">
+                {mode === "ground" ? "Selected ground" : "Best option"}
+              </span>
+            )}
+            {hasDistance && (
+              <span className="ground-badge">
+                {ground.distance_km} km{" "}
+                {DISTANCE_FROM[mode] || "away"}
+              </span>
+            )}
+            {accessLabel && (
+              <span className="ground-badge">{accessLabel}</span>
+            )}
+            <span className="ground-badge">
+              {curated ? "Curated ground" : "OpenStreetMap"}
+            </span>
+            {w && (
+              <span className="confidence-badge low">
+                Forecast only · regional model
+              </span>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {w ? (
+        <>
+          <div className="card-window">
+            <div>
+              <span className="label icon-label">
+                <CalendarDays />
+                Best 2-hour window
+              </span>
+              <span className="window-day">{dayLabel(w.start)}</span>
+              <strong className="window-range">
+                {formatTime(w.start)} – {formatTime(w.end)}
+              </strong>
+            </div>
+
+            <div>
+              <span className="label">Predicted PM2.5 (avg)</span>
+              <strong className="pm-value">
+                {w.average_pm25}
+                <small> µg/m³</small>
+              </strong>
+              <span className="muted">Peak {w.peak_pm25} µg/m³</span>
+            </div>
+          </div>
+
+          <div className="metrics-grid">
+            <Metric
+              icon={Eye}
+              label="Minimum visibility"
+              value={`${w.minimum_visibility_km} km`}
+            />
+            <Metric
+              icon={CloudFog}
+              label="Fog forecast"
+              value={w.fog_detected === true ? "Fog expected"
+  : w.fog_detected === false
+    ? "No fog expected"
+    : "Unavailable"}
+            />
+            <Metric
+              icon={Thermometer}
+              label="Temperature"
+              value={`${w.average_temperature}°C`}
+            />
+            <Metric
+              icon={CloudRain}
+              label="Rainfall"
+              value={`${w.precipitation_mm} mm`}
+            />
+            <Metric
+              icon={Wind}
+              label="Wind speed"
+              value={`${w.average_wind_kmh} km/h`}
+            />
+            <Metric
+              icon={MapPin}
+              label={DISTANCE_TILE[mode] || "Straight-line distance"}
+              value={hasDistance ? `${ground.distance_km} km` : null}
+            />
+          </div>
+        </>
+      ) : (
+        <p className="muted">
+          No suitable practice window or forecast is available
+          for this ground right now.
+        </p>
+      )}
+
+      <div className="location-actions">
+        <a
+          className="primary-button"
+          href={directionsUrl(ground)}
+          target="_blank"
+          rel="noreferrer"
+        >
+          <Navigation /> Directions
+        </a>
+
+        {ground.map_url && (
+          <a
+            className="secondary-button"
+            href={ground.map_url}
+            target="_blank"
+            rel="noreferrer"
+          >
+            <MapPin /> View on map
+          </a>
+        )}
+
+        {w && (
+          <button
+            type="button"
+            className="secondary-button"
+            onClick={() => onSelect(ground)}
+            aria-pressed={selected}
+          >
+            {selected ? "Go to hourly forecast" : "Show hourly forecast"}
+          </button>
+        )}
+      </div>
+    </article>
   );
 }
 
 function App() {
-  const [ground, setGround] = useState("surat_01");
-  const [data, setData] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [query, setQuery] = useState("");
+  const [result, setResult] = useState(null);
+  const [selected, setSelected] = useState(null);
+  const [forecast, setForecast] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [gpsLoading, setGpsLoading] = useState(false);
+  const [chartLoading, setChartLoading] = useState(false);
   const [error, setError] = useState("");
-  const [refresh, setRefresh] = useState(0);
+  const [chartError, setChartError] = useState("");
+
+  const lastRequest = useRef(null);
+  const requestRef = useRef(null);
+  const chartRef = useRef(null);
+  const forecastSectionRef = useRef(null);
+  const [scrollRequest, setScrollRequest] = useState(0);
 
   useEffect(() => {
+    if (!scrollRequest) return;
+    forecastSectionRef.current?.scrollIntoView({
+      behavior: "smooth",
+      block: "start"
+    });
+  }, [scrollRequest]);
+
+  useEffect(() => {
+    return () => {
+      requestRef.current?.abort();
+      chartRef.current?.abort();
+    };
+  }, []);
+
+  function beginRequest() {
+    requestRef.current?.abort();
+    chartRef.current?.abort();
+
     const controller = new AbortController();
+    requestRef.current = controller;
 
-    async function fetchRecommendation() {
-      setLoading(true);
-      setError("");
-      setData(null);
+    setError("");
+    setLoading(true);
+    setResult(null);
+    setSelected(null);
+    setForecast([]);
+    setChartLoading(false);
+    setChartError("");
 
-      try {
-        const response = await fetch(
-          `${API_URL}/recommend?ground_id=${ground}`,
-          { signal: controller.signal }
-        );
+    return controller;
+  }
 
-        const result = await response.json();
+  async function selectGround(ground) {
+    chartRef.current?.abort();
 
-        if (!response.ok || !result.ok) {
-          throw new Error(
-            result.error || "Unable to load recommendation"
-          );
-        }
+    setSelected(ground);
+    setForecast([]);
+    setChartError("");
 
-        if (!controller.signal.aborted) {
-          setData(result);
-        }
-      } catch (err) {
-        if (!controller.signal.aborted) {
-          setError(err.message);
-        }
-      } finally {
-        if (!controller.signal.aborted) {
-          setLoading(false);
-        }
-      }
+    if (!ground) {
+      setChartLoading(false);
+      return;
     }
 
-    fetchRecommendation();
+    const controller = new AbortController();
+    chartRef.current = controller;
 
-    return () => controller.abort();
-  }, [ground, refresh]);
+    setChartLoading(true);
 
-  const practiceWindow = data?.recommended_window;
-  const station = data?.ground?.station;
+    try {
+      const data = await getLocationRecommendation(
+        ground.latitude,
+        ground.longitude,
+        ground.name,
+        controller.signal
+      );
 
-  const hasData =
-    validNumber(data?.latest_pm25) &&
-    Number(data.latest_pm25) >= 0;
+      if (!controller.signal.aborted) {
+        setForecast(data.hourly_forecast || []);
+      }
+    } catch (err) {
+      if (err.name !== "AbortError") {
+        setChartError("Hourly forecast unavailable.");
+      }
+    } finally {
+      if (!controller.signal.aborted) {
+        setChartLoading(false);
+      }
+    }
+  }
 
-  const age = validDate(data?.measured_at)
-    ? Math.max(
-        0,
-        (Date.now() - new Date(data.measured_at).getTime()) /
-          60000
-      )
-    : data?.confidence?.data_age_minutes;
+  function handleForecastClick(ground) {
+    if (selected?.ground_id !== ground.ground_id || chartError) {
+      selectGround(ground);
+    }
+    setScrollRequest(value => value + 1);
+  }
 
-  const freshness = getFreshness(age);
-  const stale = freshness.className === "stale";
+  async function runFind(request) {
+    const controller = beginRequest();
+    lastRequest.current = request;
 
-  const category = getAirCategory(data?.latest_pm25);
+    try {
+      const data = await findGrounds(request, controller.signal);
 
-  const confidence = getConfidence(
-    data?.confidence?.level,
-    hasData,
-    stale
+      if (controller.signal.aborted) return;
+
+      setResult(data);
+
+      const first = data.best_ground || data.results[0];
+
+      if (first) {
+        selectGround(first);
+      }
+    } catch (err) {
+      if (err.name !== "AbortError") {
+        setError(err.message);
+      }
+    } finally {
+      if (!controller.signal.aborted) {
+        setLoading(false);
+      }
+    }
+  }
+
+  function handleSearch(event) {
+    event.preventDefault();
+
+    const text = query.trim();
+
+    if (text.length < 2) {
+      setError("Enter a city, or a ground name with its city.");
+      return;
+    }
+
+    runFind({ query: text });
+  }
+
+  async function useGPS() {
+    setGpsLoading(true);
+    setError("");
+
+    try {
+      const location = await getCurrentLocation();
+      setGpsLoading(false);
+
+      runFind({
+        latitude: location.latitude,
+        longitude: location.longitude
+      });
+    } catch (err) {
+      setGpsLoading(false);
+      setError(err.message);
+    }
+  }
+
+  const results = result?.results || [];
+
+  const evaluated = results.filter(g => g.recommended_window);
+
+  const similarConditions =
+    evaluated.length > 1 &&
+    evaluated.every(
+      g => Math.round(g.score) === Math.round(evaluated[0].score)
+    );
+
+  const heading =
+    result?.mode === "gps"
+      ? "Near your location"
+      : result?.mode === "city"
+        ? `Grounds near ${result.query}`
+        : "Ground search";
+
+  const extraWarnings = (result?.warnings || []).filter(
+    text => !text.startsWith("Nearby grounds share")
   );
 
-  const hasWindow =
-    hasData &&
-    !stale &&
-    validDate(practiceWindow?.start) &&
-    validDate(practiceWindow?.end) &&
-    new Date(practiceWindow.start).getTime() > Date.now();
+  const bestWindow = result?.best_ground?.recommended_window;
 
-  const selectedGround = GROUNDS.find(
-    (item) => item.id === ground
-  );
+  const isGroundMode = result?.mode === "ground";
 
-  const reasons = Array.isArray(data?.confidence?.reasons)
-    ? data.confidence.reasons
-    : [];
-
-  const sampleCount = data?.confidence?.sample_count;
-
-  const ConfidenceIcon =
-    confidence.className === "high"
-      ? ShieldCheck
-      : ShieldAlert;
-
-  const retry = () => setRefresh((n) => n + 1);
+  const radiusFrom =
+    result?.mode === "gps" ? "you" : "the city centre";
 
   return (
     <div className="app">
       <header className="page-header">
-        <div className="header-inner page-width">
+        <div className="page-width header-inner">
           <div className="brand">
             <div className="brand-icon">
-              <Wind aria-hidden="true" />
+              <Wind />
             </div>
-
             <div className="brand-copy">
               <h1>Clear Air Window</h1>
-              <p>
-                Pick the best time to practice when the air is bad.
-              </p>
+              <p>Find a better place and time to play.</p>
             </div>
           </div>
 
-          <div className="header-status">
-            <span
-              className={`live-pill ${
-                !loading && !error && hasData && !stale
-                  ? "connected"
-                  : ""
-              }`}
-            >
-              <span className="status-dot" aria-hidden="true" />
-
-              {loading
-                ? "Updating"
-                : error
-                  ? "Unavailable"
-                  : stale
-                    ? "Stale data"
-                    : hasData
-                      ? "Live data"
-                      : "No data"}
-            </span>
-          </div>
+          <span className="live-pill">
+            <span className="status-dot" />
+            API-powered forecasts
+          </span>
         </div>
       </header>
 
-      <main className="dashboard page-width">
-        <section
-          className="ground-section"
-          aria-labelledby="ground-heading"
-        >
+      <main className="page-width dashboard">
+        <section className="card search-card">
           <div className="section-heading">
             <div>
-              <p className="label">Surat, Gujarat</p>
-              <h2 id="ground-heading">Choose your ground</h2>
+              <p className="label">Plan your practice</p>
+              <h2>Find cricket grounds</h2>
             </div>
-
-            <button
-              className="secondary-button"
-              onClick={retry}
-              disabled={loading}
-              aria-label="Refresh recommendation"
-            >
-              <RefreshCw aria-hidden="true" />
-              Refresh
-            </button>
           </div>
 
-          <div className="ground-grid">
-            {GROUNDS.map((item) => {
-              const selected = item.id === ground;
+          <form onSubmit={handleSearch}>
+            <div className="search-controls">
+              <label className="search-field">
+                <Search />
+                <input
+                  value={query}
+                  onChange={e => setQuery(e.target.value)}
+                  placeholder="City, or ground + city + state"
+                  aria-label="City, or ground name with city and state"
+                  required
+                />
+              </label>
 
-              const distance =
-                data?.ground?.ground_id === item.id
-                  ? station?.distance_km
-                  : null;
+              <button
+                className="primary-button"
+                disabled={loading || gpsLoading}
+              >
+                <Search />
+                {loading ? "Searching..." : "Find grounds"}
+              </button>
 
-              return (
-                <button
-                  key={item.id}
-                  className={`ground-option ${
-                    selected ? "selected" : ""
-                  }`}
-                  aria-pressed={selected}
-                  onClick={() => setGround(item.id)}
-                >
-                  <MapPin
-                    className="ground-icon"
-                    aria-hidden="true"
-                  />
+              <button
+                type="button"
+                className="secondary-button"
+                onClick={useGPS}
+                disabled={gpsLoading || loading}
+              >
+                <LocateFixed />
+                {gpsLoading
+                  ? "Locating..."
+                  : "Use my current location"}
+              </button>
+            </div>
+          </form>
 
-                  <span className="ground-copy">
-                    <strong>{item.name}</strong>
+          <p className="search-hint">
+            Try “Pune” for the best grounds in a city, or
+            “Brabourne Stadium Mumbai Maharashtra” for one ground.
+          </p>
 
-                    <span>
-                      {validNumber(distance)
-                        ? `${formatNumber(distance, 1)} km from station`
-                        : "Surat"}
-                    </span>
-                  </span>
-
-                  {selected && (
-                    <Check
-                      className="selection-icon"
-                      aria-hidden="true"
-                    />
-                  )}
-                </button>
-              );
-            })}
-          </div>
         </section>
 
-        {loading && <LoadingSkeleton />}
-
-        {!loading && error && (
-          <ErrorState onRetry={retry} />
+        {error && (
+          <div className="warning-banner" role="alert">
+            <AlertCircle />
+            <p>{error}</p>
+          </div>
         )}
 
-        {!loading && !error && data && (
-          <div className="results" aria-live="polite">
-            <section
-              className="card hero-card"
-              aria-labelledby="best-window-heading"
-            >
-              {stale && (
-                <div className="warning-banner">
-                  <AlertTriangle aria-hidden="true" />
-                  <p>
-                    Pollution data is over 3 hours old.
-                    Refresh before planning your practice.
-                  </p>
-                </div>
-              )}
+        {loading && (
+          <section className="card error-state" role="status">
+            <RefreshCw />
+            <h2>Finding cricket grounds</h2>
+            <p className="muted">
+              Comparing weather and air quality forecasts.
+              A first search in a new area can take
+              up to 15 seconds.
+            </p>
+          </section>
+        )}
 
-              <div className="hero-grid">
-                <div className="window-panel">
-                  <div className="label icon-label">
-                    <CalendarDays aria-hidden="true" />
-                    Best window
-                  </div>
+        {!result && !loading && !error && (
+          <section className="card timeline-empty">
+            <MapPin />
+            <h2>Where are you playing?</h2>
+            <p className="muted">
+              Use your current location, or search a city or a
+              specific ground to see the best place and time.
+            </p>
+          </section>
+        )}
 
-                  {hasWindow ? (
-                    <>
-                      <p className="window-date">
-                        {formatDate(practiceWindow.start)}
-                      </p>
-
-                      <h2
-                        className="window-time"
-                        id="best-window-heading"
-                      >
-                        {formatRange(
-                          practiceWindow.start,
-                          practiceWindow.end
-                        )}
-                      </h2>
-
-                      <p className="muted">
-                        2-hour practice window · IST
-                      </p>
-
-                      <div className="weather-summary">
-                        <span>
-                          <Wind aria-hidden="true" />
-                          {formatNumber(
-                            practiceWindow.average_wind_kmh,
-                            1
-                          )}{" "}
-                          km/h wind
-                        </span>
-
-                        <span>
-                          <Thermometer aria-hidden="true" />
-                          {formatNumber(
-                            practiceWindow.average_temperature,
-                            1
-                          )}
-                          °C
-                        </span>
-                      </div>
-                    </>
-                  ) : (
-                    <>
-                      <h2
-                        className="window-time"
-                        id="best-window-heading"
-                      >
-                        No window available
-                      </h2>
-
-                      <p className="muted">
-                        {!hasData
-                          ? "No recent reading near this ground."
-                          : stale
-                            ? "A newer pollution reading is needed."
-                            : "No upcoming practice window is available."}
-                      </p>
-                    </>
-                  )}
-                </div>
-
-                <div className="pollution-panel">
-                  <p className="label icon-label">
-                    <Activity aria-hidden="true" />
-                    Latest PM2.5
-                  </p>
-
-                  <div className="pollution-value">
-                    <strong>
-                      {hasData
-                        ? formatNumber(data.latest_pm25)
-                        : "—"}
-                    </strong>
-
-                    <span>µg/m³</span>
-                  </div>
-
-                  <span
-                    className={`category-badge ${category.className}`}
-                  >
-                    <Activity aria-hidden="true" />
-                    {category.label}
-                  </span>
-
-                  <p className="muted">
-                    Nearby station reading, not a forecast.
-                  </p>
-                </div>
-              </div>
-
-              <div className="confidence-panel">
-                <div>
-                  <p className="label">Confidence</p>
-
-                  <p className="muted">
-                    How much to trust this estimate.
-                  </p>
-                </div>
-
-                <span
-                  className={`confidence-badge ${confidence.className}`}
-                >
-                  <ConfidenceIcon aria-hidden="true" />
-                  {confidence.label}
-                </span>
-              </div>
-
-              <div className="hero-note">
-                <Info aria-hidden="true" />
-                <p>
-                  A weather-based estimate, not a guarantee
-                  of safe outdoor practice.
+        {result && (
+          <section className="results">
+            <div className="section-heading">
+              <div>
+                <p className="label">{heading}</p>
+                <h2>
+                  {isGroundMode
+                    ? "Ground details"
+                    : "Best cricket grounds"}
+                </h2>
+                <p className="muted">
+                  {results.length} shown ·{" "}
+                  {result.discovered_count} found
+                  {result.radius_km
+                    ? ` within ${result.radius_km} km of ${radiusFrom}`
+                    : ""}
                 </p>
               </div>
-            </section>
 
-            <div className="details-grid">
-              <section
-                className="card timeline-card"
-                aria-labelledby="timeline-heading"
+              <button
+                type="button"
+                className="secondary-button"
+                onClick={() => {
+                  if (lastRequest.current) {
+                    runFind(lastRequest.current);
+                  }
+                }}
               >
-                <div className="card-heading">
-                  <BarChart3 aria-hidden="true" />
-                  <h2 id="timeline-heading">
-                    PM2.5 timeline
-                  </h2>
-                </div>
+                <RefreshCw /> Refresh
+              </button>
+            </div>
 
-                <p className="muted">48-hour overview</p>
-
-                <div className="timeline-empty">
-                  <BarChart3 aria-hidden="true" />
-
-                  <h3>Hourly data unavailable</h3>
-
+            {!isGroundMode && result.best_ground && bestWindow && (
+              <section className="card best-summary">
+                <Trophy />
+                <div>
+                  <p className="label">Best estimated option</p>
+                  <h2>{result.best_ground.name}</h2>
                   <p className="muted">
-                    The current data service provides the latest
-                    pollution reading, not an hourly forecast.
+                    {dayLabel(bestWindow.start)} ·{" "}
+                    {formatTime(bestWindow.start)} –{" "}
+                    {formatTime(bestWindow.end)} · Predicted
+                    PM2.5 {bestWindow.average_pm25} µg/m³
                   </p>
                 </div>
-
-                <div className="timeline-footer">
-                  <span className="label">Latest reading</span>
-
-                  <strong>
-                    {hasData
-                      ? `${formatNumber(data.latest_pm25)} µg/m³`
-                      : "Unavailable"}
-                  </strong>
-                </div>
               </section>
+            )}
 
+            {similarConditions && (
+              <div className="hero-note">
+                <Shield />
+                Conditions are similar across these grounds, so
+                they are sorted by distance. The practice window
+                matters more than the ground.
+              </div>
+            )}
+
+            {results.length > 0 ? (
+              <div className="ground-cards">
+                {results.map(ground => (
+                  <GroundCard
+                    key={ground.ground_id}
+                    ground={ground}
+                    mode={result.mode}
+                    selected={
+                      selected?.ground_id === ground.ground_id
+                    }
+                    onSelect={handleForecastClick}
+                  />
+                ))}
+              </div>
+            ) : (
+              <section className="card timeline-empty">
+                <MapPin />
+                <h2>No mapped cricket grounds found</h2>
+                <p className="muted">
+                  Try a nearby city name, or search a ground by
+                  name with its city and state.
+                </p>
+              </section>
+            )}
+
+            {selected && selected.recommended_window && (
               <section
-                className="card health-card"
-                aria-labelledby="health-heading"
+                className="card timeline-card"
+                ref={forecastSectionRef}
+                style={{ scrollMarginTop: "100px" }}
               >
-                <div className="card-heading">
-                  <Radio aria-hidden="true" />
-                  <h2 id="health-heading">Data health</h2>
-                </div>
-
-                <div className="health-status">
-                  <span
-                    className={`health-badge ${freshness.className}`}
-                  >
-                    {freshness.className === "fresh" ? (
-                      <CheckCircle2 aria-hidden="true" />
-                    ) : (
-                      <Clock aria-hidden="true" />
-                    )}
-
-                    {freshness.label}
+                <div className="section-heading">
+                  <div>
+                    <h2>Hourly PM2.5 forecast</h2>
+                    <p className="muted">
+                      {selected.name} · Up to 48 hours · µg/m³
+                    </p>
+                  </div>
+                  <span className="confidence-badge low">
+                    Forecast only
                   </span>
                 </div>
 
-                <dl className="health-details">
-                  <div>
-                    <dt>Nearest station</dt>
-                    <dd>
-                      {station?.name || "Unavailable"}
-                    </dd>
+                {chartLoading ? (
+                  <div className="timeline-empty">
+                    Loading forecast...
                   </div>
-
-                  <div>
-                    <dt>Distance from ground</dt>
-                    <dd>
-                      {validNumber(station?.distance_km)
-                        ? `${formatNumber(station.distance_km, 1)} km`
-                        : "—"}
-                    </dd>
+                ) : chartError ? (
+                  <div className="timeline-empty">
+                    {chartError}
                   </div>
-
-                  <div>
-                    <dt>Last reported</dt>
-                    <dd>{formatAge(age)}</dd>
-                  </div>
-
-                  <div>
-                    <dt>Pollution measurements</dt>
-                    <dd>
-                      {validNumber(sampleCount)
-                        ? formatNumber(sampleCount)
-                        : "—"}
-                    </dd>
-                  </div>
-                </dl>
-
-                {stale && (
-                  <p className="health-warning">
-                    <AlertTriangle aria-hidden="true" />
-                    This reading is too old for a recommendation.
-                  </p>
+                ) : (
+                  <ForecastChart forecast={forecast} />
                 )}
               </section>
-            </div>
-
-            <section
-              className="card explanation-card"
-              aria-labelledby="explanation-heading"
-            >
-              <div className="card-heading">
-                <Info aria-hidden="true" />
-
-                <h2 id="explanation-heading">
-                  Why this window?
-                </h2>
-              </div>
-
-              <p className="muted">
-                {selectedGround?.name || "Selected ground"}
-              </p>
-
-              {hasWindow ? (
-                <ul className="reason-list">
-                  <li>
-                    <CheckCircle2 aria-hidden="true" />
-
-                    <div>
-                      <strong>Relative suitability</strong>
-
-                      <p>
-                        This window has the lowest relative score
-                        among the evaluated practice hours.
-                      </p>
-                    </div>
-                  </li>
-
-                  <li>
-                    <Wind aria-hidden="true" />
-
-                    <div>
-                      <strong>Weather conditions</strong>
-
-                      <p>
-                        Forecast wind averages{" "}
-                        {formatNumber(
-                          practiceWindow.average_wind_kmh,
-                          1
-                        )}{" "}
-                        km/h, with an average temperature of{" "}
-                        {formatNumber(
-                          practiceWindow.average_temperature,
-                          1
-                        )}
-                        °C.
-                      </p>
-                    </div>
-                  </li>
-
-                  <li>
-                    <Info aria-hidden="true" />
-
-                    <div>
-                      <strong>Confidence and limitations</strong>
-
-                      <p>
-                        {reasons.length
-                          ? reasons.join(". ") + "."
-                          : "Confidence depends on the quality and freshness of available measurements."}
-                      </p>
-                    </div>
-                  </li>
-                </ul>
-              ) : (
-                <div className="explanation-empty">
-                  <Info aria-hidden="true" />
-
-                  <p>
-                    {stale
-                      ? "Wait for a newer pollution measurement before choosing a practice window."
-                      : data.explanation ||
-                        "More data is needed to recommend a practice window."}
-                  </p>
-                </div>
-              )}
-            </section>
+            )}
 
             <div className="disclaimer">
-              <AlertTriangle aria-hidden="true" />
-
-              <p>
-                Recommendations are relative estimates, not
-                future PM2.5 predictions. Check official air
-                quality advisories before outdoor exercise.
-              </p>
+              <AlertCircle />
+              <div>
+                <p>{result.disclaimer}</p>
+                {extraWarnings.map(text => (
+                  <p key={text}>{text}</p>
+                ))}
+                <p>
+                  Forecasts are regional model estimates, not
+                  ground-level measurements. Check actual
+                  conditions before playing.
+                </p>
+              </div>
             </div>
-          </div>
+          </section>
         )}
       </main>
 
-      <footer className="page-footer page-width">
-        <p>Data: OpenAQ and Open-Meteo. Built on AWS.</p>
+      <footer className="page-footer">
+        <div className="page-width">
+          Clear Air Window · WinterHacks 2026
+          <br />
+          Powered by AWS and Open-Meteo ·{" "}
+          <a href="https://www.openstreetmap.org/copyright">
+            © OpenStreetMap contributors
+          </a>
+        </div>
       </footer>
     </div>
   );

@@ -1,1 +1,374 @@
-/* All styles are maintained in index.css. */
+/* ===== Clear Air Window 2.0 ===== */
+
+:root {
+  --page-width: 1200px;
+}
+
+.dashboard {
+  gap: var(--space-8);
+}
+
+.search-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.search-card .section-heading {
+  margin-bottom: 0;
+}
+
+.search-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+}
+
+.search-field {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+}
+
+.search-field svg {
+  color: var(--accent);
+}
+
+.search-field:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-ring);
+}
+
+.search-field input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  font: inherit;
+  color: var(--text);
+  background: transparent;
+}
+
+.search-controls select {
+  min-height: var(--touch-target);
+  padding: var(--space-3);
+  font: inherit;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+}
+
+.search-hint {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--font-sm);
+}
+
+.location-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+}
+
+.location-actions a {
+  text-decoration: none;
+  min-height: var(--touch-target);
+}
+
+.location-results {
+  display: grid;
+  gap: var(--space-3);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border);
+}
+
+.best-summary {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-4);
+  background: var(--accent-soft);
+  border-color: var(--border-strong);
+}
+
+.best-summary > svg {
+  width: var(--icon-xl);
+  height: var(--icon-xl);
+  color: var(--accent);
+}
+
+.best-summary h2 {
+  margin-block: var(--space-2);
+}
+
+.ground-address {
+  margin-top: var(--space-2);
+  color: var(--text-muted);
+  font-size: var(--font-sm);
+  overflow-wrap: anywhere;
+}
+
+.metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin-top: var(--space-6);
+}
+
+.metric-tile {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface-2);
+}
+
+.metric-tile svg {
+  color: var(--accent);
+}
+
+.metric-tile strong {
+  color: var(--navy);
+  font-size: var(--font-lg);
+  overflow-wrap: anywhere;
+}
+
+.comparison-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+.ranked-ground {
+  align-items: flex-start;
+  height: 100%;
+  box-shadow: none;
+}
+
+.rank-number {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-control);
+  background: var(--surface-3);
+  color: var(--navy);
+  font-weight: var(--weight-black);
+}
+
+.ground-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+
+.ground-stats span {
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+}
+
+.forecast-chart {
+  width: 100%;
+  min-width: 0;
+}
+
+.forecast-chart > svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.forecast-chart text {
+  fill: var(--text-muted);
+  font-family: var(--font-family);
+}
+
+.page-footer a {
+  color: var(--accent);
+}
+
+/* ===== Ground cards (GPS / city / ground search results) ===== */
+
+.ground-cards {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+.ground-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.ground-card.selected {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-ring);
+}
+
+.ground-card-header {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-4);
+}
+
+.ground-card-title {
+  flex: 1;
+  min-width: 0;
+}
+
+.ground-card-title h3 {
+  margin: 0;
+  color: var(--navy);
+  overflow-wrap: anywhere;
+}
+
+.ground-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+
+.ground-badge {
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface-2);
+  color: var(--text-muted);
+  font-size: var(--font-sm);
+}
+
+.ground-badge.best {
+  border-color: var(--border-strong);
+  background: var(--accent-soft);
+  color: var(--navy);
+  font-weight: var(--weight-black);
+}
+
+.card-window {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-6);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-control);
+  background: var(--accent-soft);
+}
+
+.card-window > div {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.card-window strong {
+  color: var(--navy);
+  overflow-wrap: anywhere;
+}
+
+.ground-card .metrics-grid {
+  margin-top: 0;
+}
+
+.ground-card .location-actions {
+  margin-top: 0;
+}
+
+/* compact search card + highlighted practice window / PM2.5 */
+
+.search-card {
+  gap: var(--space-3);
+}
+
+.window-day {
+  color: var(--text-muted);
+  font-size: var(--font-sm);
+}
+
+.window-range,
+.pm-value {
+  color: var(--navy);
+  font-size: 1.6rem;
+  line-height: 1.2;
+}
+
+.pm-value small {
+  color: var(--text-muted);
+  font-size: var(--font-sm);
+  font-weight: normal;
+}
+
+.card-window {
+  align-items: center;
+}
+
+/* compact tiles inside ground cards */
+.ground-card {
+  gap: var(--space-3);
+}
+
+.ground-card .metric-tile {
+  gap: var(--space-1);
+  padding: var(--space-3);
+}
+
+.ground-card .metric-tile svg {
+  width: 18px;
+  height: 18px;
+}
+
+.ground-card .metric-tile strong {
+  font-size: 1rem;
+}
+
+@media (min-width: 640px) {
+  .search-controls {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+  }
+
+  .metrics-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .comparison-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1024px) {
+  .metrics-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+
+  .results {
+    gap: var(--space-6);
+  }
+}
+
+@media (max-width: 400px) {
+  .location-actions > button,
+  .location-actions > a {
+    width: 100%;
+  }
+
+  .metric-tile {
+    padding: var(--space-3);
+  }
+}
