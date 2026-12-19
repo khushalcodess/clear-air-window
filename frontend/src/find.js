@@ -26,7 +26,7 @@ export async function findGrounds(
     signal,
   });
 
-  let data = null;
+  let data;
 
   try {
     data = await response.json();
