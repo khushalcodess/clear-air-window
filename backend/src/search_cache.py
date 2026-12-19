@@ -1,3 +1,14 @@
+"""
+search_cache.py  (replaces backend/src/search_cache.py)
+
+Changes vs. your version:
+  * acquire_rate_limit() now WAITS (up to max_wait_seconds) for its slot instead
+    of failing at once. Before, the GPS flow (reverse-geocode, then search a
+    moment later) hit "busy" because the second call came inside the 2 s window.
+  * slot length 1.2 s (Nominatim policy is 1 request/second)
+  * integer arithmetic for DynamoDB (it rejects Python floats)
+"""
+
 import os
 import json
 import time
@@ -8,7 +19,7 @@ from botocore.exceptions import ClientError
 
 
 CACHE_TTL_SECONDS = 86400
-RATE_LIMIT_SECONDS = 2
+RATE_LIMIT_MS = 1200
 
 
 def get_table():
@@ -58,30 +69,37 @@ def save_cached_results(query, results):
     )
 
 
-def acquire_rate_limit():
-    now = int(time.time() * 1000)
+def acquire_rate_limit(max_wait_seconds=8):
+    """Take the shared Nominatim slot. Returns False only after waiting."""
+    deadline = time.monotonic() + max_wait_seconds
 
-    try:
-        get_table().update_item(
-            Key={"cache_key": "rate_limit#nominatim"},
-            UpdateExpression="SET next_allowed = :next",
-            ConditionExpression=(
-                "attribute_not_exists(next_allowed) "
-                "OR next_allowed <= :now"
-            ),
-            ExpressionAttributeValues={
-                ":now": now,
-                ":next": now + RATE_LIMIT_SECONDS * 1000
-            }
-        )
+    while True:
+        now = int(time.time() * 1000)
 
-        return True
+        try:
+            get_table().update_item(
+                Key={"cache_key": "rate_limit#nominatim"},
+                UpdateExpression="SET next_allowed = :next",
+                ConditionExpression=(
+                    "attribute_not_exists(next_allowed) "
+                    "OR next_allowed <= :now"
+                ),
+                ExpressionAttributeValues={
+                    ":now": now,
+                    ":next": now + RATE_LIMIT_MS
+                }
+            )
 
-    except ClientError as error:
-        if (
-            error.response["Error"]["Code"]
-            == "ConditionalCheckFailedException"
-        ):
+            return True
+
+        except ClientError as error:
+            if (
+                error.response["Error"]["Code"]
+                != "ConditionalCheckFailedException"
+            ):
+                raise
+
+        if time.monotonic() >= deadline:
             return False
 
-        raise
+        time.sleep(0.3)

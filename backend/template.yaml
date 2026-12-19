@@ -200,6 +200,60 @@ Resources:
             Path: /compare-grounds
             Method: get
 
+  FindGroundsFn:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: clear-air-window-find-grounds
+      CodeUri: src/
+      Handler: find_grounds.handler
+      Timeout: 29
+      MemorySize: 256
+      Environment:
+        Variables:
+          SEARCH_CACHE_TABLE: !Ref SearchCacheTable
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action:
+                - dynamodb:GetItem
+                - dynamodb:PutItem
+                - dynamodb:UpdateItem
+              Resource: !GetAtt SearchCacheTable.Arn
+      Events:
+        FindGrounds:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref Api
+            Path: /find
+            Method: get
+
+  ReverseGeocodeFn:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: clear-air-window-reverse-geocode
+      CodeUri: src/
+      Handler: reverse_geocode.handler
+      Timeout: 20
+      MemorySize: 256
+      Environment:
+        Variables:
+          SEARCH_CACHE_TABLE: !Ref SearchCacheTable
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action:
+                - dynamodb:GetItem
+                - dynamodb:PutItem
+                - dynamodb:UpdateItem
+              Resource: !GetAtt SearchCacheTable.Arn
+      Events:
+        ReverseGeocode:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref Api
+            Path: /reverse-geocode
+            Method: get
+
 Outputs:
 
   ApiUrl:
@@ -229,6 +283,9 @@ Outputs:
   CompareGroundsFunctionName:
     Value: !Ref CompareGroundsFn
 
+  FindGroundsFunctionName:
+    Value: !Ref FindGroundsFn
+
   RecommendApiUrl:
     Value: !Sub "https://${Api}.execute-api.${AWS::Region}.amazonaws.com/recommend"
 
@@ -243,3 +300,6 @@ Outputs:
 
   CompareGroundsApiUrl:
     Value: !Sub "https://${Api}.execute-api.${AWS::Region}.amazonaws.com/compare-grounds"
+
+  FindGroundsApiUrl:
+    Value: !Sub "https://${Api}.execute-api.${AWS::Region}.amazonaws.com/find"

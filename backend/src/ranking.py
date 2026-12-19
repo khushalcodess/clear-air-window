@@ -91,12 +91,14 @@ def rank_grounds(grounds):
         if g["status"] != "available"
     ]
 
+    # Nearby grounds share one forecast grid cell, so scores are often equal.
+    # Round before comparing so noise (0.04 km of visibility) cannot beat distance.
     available.sort(
         key=lambda g: (
-            g["score"],
-            -g["recommended_window"][
-                "minimum_visibility_km"
-            ],
+            round(g["score"]),
+            -round(
+                g["recommended_window"]["minimum_visibility_km"]
+            ),
             g.get("distance_km", float("inf")),
             g["ground_id"]
         )

@@ -1,31 +1,42 @@
 import json
 import logging
 import math
-import time
 
-from functools import lru_cache
-from threading import Lock
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
+
+from search_cache import (
+    get_cached_results,
+    save_cached_results,
+    acquire_rate_limit
+)
 
 
 SEARCH_URL = "https://nominatim.openstreetmap.org/search"
 
 logger = logging.getLogger(__name__)
 
-request_lock = Lock()
-last_request = 0.0
+
+class RateLimitError(Exception):
+    pass
 
 
-@lru_cache(maxsize=128)
 def search_grounds(query):
-    global last_request
-
-    query = query.strip()
+    query = " ".join(query.strip().split())
 
     if not 3 <= len(query) <= 150:
         raise ValueError(
             "Search query must contain 3 to 150 characters"
+        )
+
+    cached = get_cached_results(query)
+
+    if cached is not None:
+        return cached, True
+
+    if not acquire_rate_limit():
+        raise RateLimitError(
+            "Please wait a few seconds before searching again"
         )
 
     params = urlencode({
@@ -44,16 +55,8 @@ def search_grounds(query):
         }
     )
 
-    with request_lock:
-        elapsed = time.monotonic() - last_request
-
-        if elapsed < 1:
-            time.sleep(1 - elapsed)
-
-        last_request = time.monotonic()
-
-        with urlopen(request, timeout=10) as response:
-            data = json.load(response)
+    with urlopen(request, timeout=10) as response:
+        data = json.load(response)
 
     results = []
 
@@ -95,7 +98,24 @@ def search_grounds(query):
             "source": "OpenStreetMap"
         })
 
-    return results
+    save_cached_results(query, results)
+
+    return results, False
+
+
+def response(status, body, extra_headers=None):
+    headers = {
+        "Content-Type": "application/json"
+    }
+
+    if extra_headers:
+        headers.update(extra_headers)
+
+    return {
+        "statusCode": status,
+        "headers": headers,
+        "body": json.dumps(body)
+    }
 
 
 def handler(event, context):
@@ -106,38 +126,35 @@ def handler(event, context):
 
         query = (params.get("q") or "").strip()
 
-        results = search_grounds(query)
+        results, cached = search_grounds(query)
 
-        return {
-            "statusCode": 200,
-            "headers": {
-                "Content-Type": "application/json"
-            },
-            "body": json.dumps({
-                "ok": True,
-                "query": query,
-                "count": len(results),
-                "results": results,
-                "attribution": "© OpenStreetMap contributors"
-            })
-        }
+        return response(200, {
+            "ok": True,
+            "query": query,
+            "count": len(results),
+            "cached": cached,
+            "results": results,
+            "attribution": "© OpenStreetMap contributors"
+        })
 
     except ValueError as error:
-        return {
-            "statusCode": 400,
-            "body": json.dumps({
-                "ok": False,
-                "error": str(error)
-            })
-        }
+        return response(400, {
+            "ok": False,
+            "error": str(error)
+        })
+
+    except RateLimitError as error:
+        return response(429, {
+            "ok": False,
+            "error": str(error)
+        }, {
+            "Retry-After": "2"
+        })
 
     except Exception:
         logger.exception("Ground search failed")
 
-        return {
-            "statusCode": 503,
-            "body": json.dumps({
-                "ok": False,
-                "error": "Location search unavailable"
-            })
-        }
+        return response(503, {
+            "ok": False,
+            "error": "Location search unavailable"
+        })
